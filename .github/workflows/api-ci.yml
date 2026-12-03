@@ -1,0 +1,73 @@
+name: API CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "taskflowapi/**"
+      - ".github/workflows/api-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "taskflowapi/**"
+      - ".github/workflows/api-ci.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: taskflowapi
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: taskflow_test
+          POSTGRES_USER: taskflow
+          POSTGRES_PASSWORD: taskflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Run Maven tests
+        env:
+          DB_HOST: localhost
+          DB_PORT: "5432"
+          DB_NAME: taskflow_test
+          DB_USER: taskflow
+          DB_PASSWORD: taskflow
+          REDIS_HOST: localhost
+          REDIS_PORT: "6379"
+        run: ./mvnw -B test
+
+      # Opsional: aktifkan setelah siap build container di CI
+      # - name: Build Docker image
+      #   working-directory: .
+      #   run: docker build -t taskflowapi:ci ./taskflowapi
+

@@ -11,6 +11,15 @@ spring:
       port: ${REDIS_PORT:6379}
   flyway:
     enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
 
 server:
   port: ${API_PORT:8080}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-key-change-in-production-32bytes-min}
+    access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+    refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}

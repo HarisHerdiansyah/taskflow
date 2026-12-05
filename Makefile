@@ -1,7 +1,7 @@
 -include .env
 export
 
-.PHONY: infra-up infra-down infra-reset dev-api dev-web api-sync test-api lint-web build-web
+.PHONY: infra-up infra-down infra-reset dev-api dev-web api-sync test-api new-migration lint-web build-web
 
 infra-up:
 	docker compose up -d
@@ -25,6 +25,12 @@ api-sync:
 
 test-api:
 	cd taskflowapi && ./mvnw test
+
+new-migration:
+	@test -n "$(name)" || (echo "Usage: make new-migration name=create_users_table" && exit 1)
+	@mkdir -p taskflowapi/src/main/resources/db/migration
+	@FILE="taskflowapi/src/main/resources/db/migration/V$$(date +%Y%m%d%H%M%S)__$(name).sql"; \
+	touch "$$FILE" && echo "Created $$FILE"
 
 lint-web:
 	pnpm --dir web lint && pnpm --dir web exec tsc --noEmit

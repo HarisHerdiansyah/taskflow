@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -35,6 +36,42 @@ class GlobalExceptionHandlerTest {
     assertEquals(404, body.getStatus());
     assertEquals("User not found", body.getMessage());
     assertEquals("/api/users/123", body.getPath());
+  }
+
+  @Test
+  void handleConflictExceptions_returnsConflictApiResponse() {
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/register");
+
+    ResponseEntity<ApiResponse<Void>> duplicateResponse = handler.handleDuplicateResource(
+        new DuplicateResourceException("Email is already registered"),
+        request);
+    assertEquals(HttpStatus.CONFLICT, duplicateResponse.getStatusCode());
+    assertEquals(409, duplicateResponse.getBody().getStatus());
+    assertEquals("Email is already registered", duplicateResponse.getBody().getMessage());
+
+    ResponseEntity<ApiResponse<Void>> integrityResponse = handler.handleDataIntegrityViolation(
+        new DataIntegrityViolationException("duplicate key value violates unique constraint"),
+        request);
+    assertEquals(HttpStatus.CONFLICT, integrityResponse.getStatusCode());
+    assertEquals(409, integrityResponse.getBody().getStatus());
+    assertEquals("Resource already exists", integrityResponse.getBody().getMessage());
+  }
+
+  @Test
+  void handleForbidden_returnsForbiddenApiResponse() {
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/refresh");
+
+    ResponseEntity<ApiResponse<Void>> response = handler.handleForbidden(
+        new ForbiddenException("Refresh token session is invalid or expired."),
+        request);
+
+    assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+    ApiResponse<Void> body = response.getBody();
+    assertNotNull(body);
+    assertFalse(body.isSuccess());
+    assertEquals(403, body.getStatus());
+    assertEquals("Refresh token session is invalid or expired.", body.getMessage());
+    assertEquals("/api/auth/refresh", body.getPath());
   }
 
   @Test

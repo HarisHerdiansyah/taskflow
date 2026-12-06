@@ -3,6 +3,7 @@ package com.github.harisherdiansyah.taskflowapi.common.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,6 +34,20 @@ public class GlobalExceptionHandler {
       DataNotFoundException ex,
       HttpServletRequest request) {
     return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), null, request);
+  }
+
+  @ExceptionHandler(DuplicateResourceException.class)
+  public ResponseEntity<ApiResponse<Void>> handleDuplicateResource(
+      DuplicateResourceException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), null, request);
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(
+      DataIntegrityViolationException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(HttpStatus.CONFLICT, "Resource already exists", null, request);
   }
 
   @ExceptionHandler(NoResourceFoundException.class)
@@ -89,6 +104,13 @@ public class GlobalExceptionHandler {
       AccessDeniedException ex,
       HttpServletRequest request) {
     return buildErrorResponse(HttpStatus.FORBIDDEN, "Access denied", null, request);
+  }
+
+  @ExceptionHandler(ForbiddenException.class)
+  public ResponseEntity<ApiResponse<Void>> handleForbidden(
+      ForbiddenException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(HttpStatus.FORBIDDEN, ex.getMessage(), null, request);
   }
 
   @ExceptionHandler(Exception.class)

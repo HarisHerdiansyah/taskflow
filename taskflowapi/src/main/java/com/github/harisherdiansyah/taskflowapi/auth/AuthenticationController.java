@@ -1,17 +1,24 @@
 package com.github.harisherdiansyah.taskflowapi.auth;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
+import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import org.springframework.web.bind.annotation.RequestBody;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Exposes authentication endpoints for registration, login, logout, and
@@ -19,25 +26,48 @@ import jakarta.validation.Valid;
  */
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthenticationController {
+  private final AuthenticationService authService;
 
   @PostMapping("/register")
-  public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest registerRequest) {
-    return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+  public ResponseEntity<ApiResponse<Void>> register(@Valid @RequestBody RegisterRequest registerRequest) {
+    authService.register(registerRequest);
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(ApiResponse.success(HttpStatus.CREATED, "Register success."));
   }
 
   @PostMapping("/login")
-  public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest) {
-    return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+  public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest loginRequest) {
+    LoginResult result = authService.login(loginRequest);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.SET_COOKIE, result.refreshTokenCookie().toString())
+        .body(ApiResponse.success(HttpStatus.OK, "Login success.", result.response()));
+  }
+
+  @PostMapping("/refresh")
+  public ResponseEntity<ApiResponse<LoginResponse>> refresh(
+      @CookieValue(name = "refresh_token", defaultValue = "") String rt) {
+    LoginResult result = authService.refresh(rt);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.SET_COOKIE, result.refreshTokenCookie().toString())
+        .body(ApiResponse.success(HttpStatus.OK, "New token retrieved.", result.response()));
   }
 
   @PostMapping("/logout")
-  public ResponseEntity<?> logout() {
-    return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+  public ResponseEntity<ApiResponse<Void>> logout(
+      @CookieValue(name = "refresh_token", defaultValue = "") String rt) {
+    ResponseCookie cookie = authService.logout(rt);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.SET_COOKIE, cookie.toString())
+        .body(ApiResponse.success(HttpStatus.OK, "Logout success."));
   }
 
   @PostMapping("/reset-password")
-  public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetPasswordRequest resetPasswordRequest) {
-    return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+  public ResponseEntity<ApiResponse<Void>> resetPassword(
+      @Valid @RequestBody ResetPasswordRequest resetPasswordRequest) {
+    authService.resetPassword(resetPasswordRequest);
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(ApiResponse.success(HttpStatus.CREATED, "Reset password success."));
   }
 }

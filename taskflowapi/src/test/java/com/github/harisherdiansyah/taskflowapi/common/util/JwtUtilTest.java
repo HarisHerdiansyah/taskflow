@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.userdetails.UserDetails;
 
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 
@@ -25,7 +24,7 @@ class JwtUtilTest {
   private static final long REFRESH_EXPIRATION_MS = 300_000L;
 
   private JwtUtil jwtUtil;
-  private UserDetails userPrincipal;
+  private UserPrincipal userPrincipal;
 
   @BeforeEach
   void setUp() {
@@ -56,6 +55,7 @@ class JwtUtilTest {
     Claims refreshClaims = jwtUtil.parseRefreshToken(refreshToken1);
 
     assertEquals("haris", refreshClaims.getSubject());
+    assertEquals("haris@example.com", jwtUtil.parseEmail(refreshClaims));
     assertEquals(JwtUtil.REFRESH_TOKEN_TYPE, refreshClaims.get(JwtUtil.TOKEN_TYPE_CLAIM, String.class));
     assertNotEquals(refreshClaims.getId(), jwtUtil.parseRefreshToken(refreshToken2).getId());
     assertTrue(refreshClaims.getExpiration().after(accessClaims.getExpiration()));

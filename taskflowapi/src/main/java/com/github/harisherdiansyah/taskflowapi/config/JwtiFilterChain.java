@@ -35,7 +35,8 @@ public class JwtiFilterChain extends OncePerRequestFilter {
         Claims tokenClaims = jwtUtil.parseAccessToken(accessToken);
         UserPrincipal userPrincipal = UserPrincipal.builder().email(jwtUtil.parseEmail(tokenClaims))
             .username(jwtUtil.parseSubject(tokenClaims)).build();
-        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userPrincipal, null);
+        UsernamePasswordAuthenticationToken authToken =
+            new UsernamePasswordAuthenticationToken(userPrincipal, null, userPrincipal.getAuthorities());
         SecurityContextHolder.getContext().setAuthentication(authToken);
       } catch (Exception ex) {
         SecurityContextHolder.clearContext();

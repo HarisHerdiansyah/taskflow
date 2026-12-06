@@ -1,0 +1,170 @@
+package com.github.harisherdiansyah.taskflowapi.auth;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
+import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
+import com.github.harisherdiansyah.taskflowapi.common.exception.GlobalExceptionHandler;
+
+import jakarta.servlet.http.Cookie;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+@ExtendWith(MockitoExtension.class)
+class AuthenticationControllerTest {
+
+  @Mock
+  private AuthenticationService authService;
+
+  private MockMvc mockMvc;
+  private final ObjectMapper objectMapper = JsonMapper.builder().build();
+
+  @BeforeEach
+  void setUp() {
+    AuthenticationController controller = new AuthenticationController(authService);
+    mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .build();
+  }
+
+  @Test
+  void register_returnsCreatedWhenValid() throws Exception {
+    RegisterRequest request = new RegisterRequest(
+        "harisdev",
+        "Haris",
+        "Herdiansyah",
+        "haris@example.com",
+        "Str0ng!Pass");
+    doNothing().when(authService).register(any(RegisterRequest.class));
+
+    mockMvc.perform(post("/api/auth/register")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.success").value(true))
+        .andExpect(jsonPath("$.status").value(201));
+  }
+
+  @Test
+  void register_returnsBadRequestWhenValidationFails() throws Exception {
+    RegisterRequest invalid = new RegisterRequest("short", "Ha", "He", "bad-email", "weak");
+
+    mockMvc.perform(post("/api/auth/register")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(invalid)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.success").value(false))
+        .andExpect(jsonPath("$.errors.username").exists())
+        .andExpect(jsonPath("$.errors.email").exists())
+        .andExpect(jsonPath("$.errors.password").exists());
+  }
+
+  @Test
+  void login_returnsAccessTokenAndSetCookieHeader() throws Exception {
+    ResponseCookie cookie = ResponseCookie.from("refresh_token", "rt-value")
+        .httpOnly(true)
+        .path("/api/auth")
+        .maxAge(Duration.ofDays(7))
+        .build();
+    when(authService.login(any(LoginRequest.class)))
+        .thenReturn(new LoginResult(new LoginResponse("at-value"), cookie));
+
+    mockMvc.perform(post("/api/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new LoginRequest("haris@example.com", "Str0ng!Pass"))))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("refresh_token=rt-value")))
+        .andExpect(jsonPath("$.success").value(true))
+        .andExpect(jsonPath("$.data.accessToken").value("at-value"));
+  }
+
+  @Test
+  void refresh_returnsNewAccessTokenAndRotatesCookie() throws Exception {
+    ResponseCookie cookie = ResponseCookie.from("refresh_token", "new-rt")
+        .httpOnly(true)
+        .path("/api/auth")
+        .maxAge(Duration.ofDays(7))
+        .build();
+    when(authService.refresh("old-rt"))
+        .thenReturn(new LoginResult(new LoginResponse("new-at"), cookie));
+
+    mockMvc.perform(post("/api/auth/refresh")
+            .cookie(new Cookie("refresh_token", "old-rt")))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("refresh_token=new-rt")))
+        .andExpect(jsonPath("$.data.accessToken").value("new-at"));
+  }
+
+  @Test
+  void refresh_returnsForbiddenWhenSessionInvalid() throws Exception {
+    when(authService.refresh("revoked-rt"))
+        .thenThrow(new ForbiddenException("Refresh token session is invalid or expired."));
+
+    mockMvc.perform(post("/api/auth/refresh")
+            .cookie(new Cookie("refresh_token", "revoked-rt")))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.success").value(false))
+        .andExpect(jsonPath("$.status").value(403))
+        .andExpect(jsonPath("$.message").value("Refresh token session is invalid or expired."));
+  }
+
+  @Test
+  void logout_clearsRefreshTokenCookie() throws Exception {
+    ResponseCookie cleared = ResponseCookie.from("refresh_token", "")
+        .httpOnly(true)
+        .path("/api/auth")
+        .maxAge(Duration.ZERO)
+        .build();
+    when(authService.logout("rt-value")).thenReturn(cleared);
+
+    mockMvc.perform(post("/api/auth/logout")
+            .cookie(new Cookie("refresh_token", "rt-value")))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")))
+        .andExpect(jsonPath("$.success").value(true));
+  }
+
+  @Test
+  void resetPassword_returnsCreatedWhenValidAndBadRequestWhenWeakPassword() throws Exception {
+    doNothing().when(authService).resetPassword(any(ResetPasswordRequest.class));
+
+    mockMvc.perform(post("/api/auth/reset-password")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new ResetPasswordRequest("haris@example.com", "NewStr0ng!Pass"))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/auth/reset-password")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new ResetPasswordRequest("haris@example.com", "weak"))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.newPassword").exists());
+  }
+}
+

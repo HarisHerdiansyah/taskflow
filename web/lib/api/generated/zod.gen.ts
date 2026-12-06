@@ -2,9 +2,82 @@
 
 import { z } from 'zod';
 
+export const zResetPasswordRequest = z.object({
+    email: z.string().email().min(0).max(100),
+    newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
+});
+
+export const zApiResponseVoid = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.unknown().optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zRegisterRequest = z.object({
+    username: z.string().min(8).max(100),
+    firstName: z.string().min(3).max(100),
+    lastName: z.string().min(3).max(100),
+    email: z.string().email().min(0).max(100),
+    password: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
+});
+
+export const zLoginResponse = z.object({
+    accessToken: z.string()
+});
+
+export const zApiResponseLoginResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zLoginResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zLoginRequest = z.object({
+    email: z.string().email().min(0).max(100),
+    password: z.string().min(1)
+});
+
 export const zHealthResponse = z.object({
     status: z.string()
 });
+
+export const zResetPasswordBody = zResetPasswordRequest;
+
+/**
+ * OK
+ */
+export const zResetPasswordResponse = zApiResponseVoid;
+
+export const zRegisterBody = zRegisterRequest;
+
+/**
+ * OK
+ */
+export const zRegisterResponse = zApiResponseVoid;
+
+/**
+ * OK
+ */
+export const zRefreshResponse = zApiResponseLoginResponse;
+
+/**
+ * OK
+ */
+export const zLogoutResponse = zApiResponseVoid;
+
+export const zLoginBody = zLoginRequest;
+
+/**
+ * OK
+ */
+export const zLoginResponse2 = zApiResponseLoginResponse;
 
 /**
  * OK

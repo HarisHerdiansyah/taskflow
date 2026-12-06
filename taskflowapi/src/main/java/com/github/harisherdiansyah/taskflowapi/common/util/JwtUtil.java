@@ -9,7 +9,6 @@ import java.util.UUID;
 import javax.crypto.SecretKey;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
@@ -45,17 +44,18 @@ public class JwtUtil {
     this.refreshTokenExpirationMs = refreshTokenExpirationMs;
   }
 
-  public String generateAccessToken(UserDetails userDetails) {
+  public String generateAccessToken(UserPrincipal userPrincipal) {
     Map<String, Object> claims = new HashMap<>();
-    if (userDetails instanceof UserPrincipal principal && principal.getEmail() != null) {
-      claims.put(EMAIL_CLAIM, principal.getEmail());
-    }
+    claims.put(EMAIL_CLAIM, userPrincipal.getEmail());
 
-    return buildToken(userDetails.getUsername(), ACCESS_TOKEN_TYPE, accessTokenExpirationMs, claims);
+    return buildToken(userPrincipal.getUsername(), ACCESS_TOKEN_TYPE, accessTokenExpirationMs, claims);
   }
 
-  public String generateRefreshToken(UserDetails userDetails) {
-    return buildToken(userDetails.getUsername(), REFRESH_TOKEN_TYPE, refreshTokenExpirationMs, Map.of());
+  public String generateRefreshToken(UserPrincipal userPrincipal) {
+    Map<String, Object> claims = new HashMap<>();
+    claims.put(EMAIL_CLAIM, userPrincipal.getEmail());
+
+    return buildToken(userPrincipal.getUsername(), REFRESH_TOKEN_TYPE, refreshTokenExpirationMs, claims);
   }
 
   public Claims parseAccessToken(String token) {

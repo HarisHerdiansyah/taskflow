@@ -37,7 +37,12 @@ public class SecurityConfig {
                 "/v3/api-docs/**",
                 "/swagger-ui/**",
                 "/swagger-ui.html",
-                "/api/health")
+                "/api/health",
+                "/api/auth/register",
+                "/api/auth/login",
+                "/api/auth/refresh",
+                "/api/auth/logout",
+                "/api/auth/reset-password")
             .permitAll()
             .anyRequest().authenticated())
         .httpBasic(Customizer.withDefaults())

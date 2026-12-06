@@ -4,9 +4,135 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:8080' | (string & {});
 };
 
+export type ResetPasswordRequest = {
+    email: string;
+    newPassword: string;
+};
+
+export type ApiResponseVoid = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: unknown;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type RegisterRequest = {
+    username: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+};
+
+export type ApiResponseLoginResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: LoginResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type LoginResponse = {
+    accessToken: string;
+};
+
+export type LoginRequest = {
+    email: string;
+    password: string;
+};
+
 export type HealthResponse = {
     status: string;
 };
+
+export type ResetPasswordData = {
+    body: ResetPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/reset-password';
+};
+
+export type ResetPasswordResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
+
+export type RegisterData = {
+    body: RegisterRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/register';
+};
+
+export type RegisterResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type RegisterResponse = RegisterResponses[keyof RegisterResponses];
+
+export type RefreshData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/refresh';
+};
+
+export type RefreshResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseLoginResponse;
+};
+
+export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type LogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/logout';
+};
+
+export type LogoutResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type LoginData = {
+    body: LoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/login';
+};
+
+export type LoginResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseLoginResponse;
+};
+
+export type LoginResponse2 = LoginResponses[keyof LoginResponses];
 
 export type HealthData = {
     body?: never;

@@ -17,12 +17,13 @@ public class UserPrincipalService implements UserDetailsService {
   @Override
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
     try {
-      User user = authRepo.findByUsername(username)
+      User user = authRepo.findByEmail(username)
           .orElseThrow(() -> new UsernameNotFoundException(username));
 
       UserDetails userPrincipal = UserPrincipal.builder()
           .username(user.getUsername())
           .email(user.getEmail())
+          .password(user.getPassword())
           .build();
 
       return userPrincipal;

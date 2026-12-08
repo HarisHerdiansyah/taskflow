@@ -4,9 +4,10 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:8080' | (string & {});
 };
 
-export type ResetPasswordRequest = {
-    email: string;
-    newPassword: string;
+export type NewProjectRequest = {
+    name: string;
+    codePrefix: string;
+    description: string;
 };
 
 export type ApiResponseVoid = {
@@ -19,6 +20,11 @@ export type ApiResponseVoid = {
     };
     path?: string;
     timestamp: string;
+};
+
+export type ResetPasswordRequest = {
+    email: string;
+    newPassword: string;
 };
 
 export type RegisterRequest = {
@@ -50,9 +56,62 @@ export type LoginRequest = {
     password: string;
 };
 
+export type ApiResponseProjectInfoResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: ProjectInfoResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type ProjectInfoResponse = {
+    name: string;
+    description: string;
+    status: 'on_hold' | 'on_going' | 'teminated' | 'done';
+};
+
+export type ApiResponseListProjectMemberResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<ProjectMemberResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type ProjectMemberResponse = {
+    userName: string;
+    email: string;
+    role: 'admin' | 'maintainer' | 'member';
+    joinedAt: string;
+};
+
 export type HealthResponse = {
     status: string;
 };
+
+export type CreateProjectData = {
+    body: NewProjectRequest;
+    path?: never;
+    query?: never;
+    url: '/api/projects';
+};
+
+export type CreateProjectResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type CreateProjectResponse = CreateProjectResponses[keyof CreateProjectResponses];
 
 export type ResetPasswordData = {
     body: ResetPasswordRequest;
@@ -133,6 +192,42 @@ export type LoginResponses = {
 };
 
 export type LoginResponse2 = LoginResponses[keyof LoginResponses];
+
+export type GetProjectInfoData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}';
+};
+
+export type GetProjectInfoResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseProjectInfoResponse;
+};
+
+export type GetProjectInfoResponse = GetProjectInfoResponses[keyof GetProjectInfoResponses];
+
+export type GetProjectMembersData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/members';
+};
+
+export type GetProjectMembersResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListProjectMemberResponse;
+};
+
+export type GetProjectMembersResponse = GetProjectMembersResponses[keyof GetProjectMembersResponses];
 
 export type HealthData = {
     body?: never;

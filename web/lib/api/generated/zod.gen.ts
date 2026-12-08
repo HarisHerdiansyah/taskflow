@@ -2,9 +2,10 @@
 
 import { z } from 'zod';
 
-export const zResetPasswordRequest = z.object({
-    email: z.string().email().min(0).max(100),
-    newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
+export const zNewProjectRequest = z.object({
+    name: z.string().min(0).max(255),
+    codePrefix: z.string().min(0).max(20),
+    description: z.string().min(1)
 });
 
 export const zApiResponseVoid = z.object({
@@ -15,6 +16,11 @@ export const zApiResponseVoid = z.object({
     errors: z.record(z.string()).optional(),
     path: z.string().optional(),
     timestamp: z.string().datetime()
+});
+
+export const zResetPasswordRequest = z.object({
+    email: z.string().email().min(0).max(100),
+    newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
 });
 
 export const zRegisterRequest = z.object({
@@ -44,9 +50,58 @@ export const zLoginRequest = z.object({
     password: z.string().min(1)
 });
 
+export const zProjectInfoResponse = z.object({
+    name: z.string(),
+    description: z.string(),
+    status: z.enum([
+        'on_hold',
+        'on_going',
+        'teminated',
+        'done'
+    ])
+});
+
+export const zApiResponseProjectInfoResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zProjectInfoResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zProjectMemberResponse = z.object({
+    userName: z.string(),
+    email: z.string(),
+    role: z.enum([
+        'admin',
+        'maintainer',
+        'member'
+    ]),
+    joinedAt: z.string().datetime()
+});
+
+export const zApiResponseListProjectMemberResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zProjectMemberResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zHealthResponse = z.object({
     status: z.string()
 });
+
+export const zCreateProjectBody = zNewProjectRequest;
+
+/**
+ * OK
+ */
+export const zCreateProjectResponse = zApiResponseVoid;
 
 export const zResetPasswordBody = zResetPasswordRequest;
 
@@ -78,6 +133,24 @@ export const zLoginBody = zLoginRequest;
  * OK
  */
 export const zLoginResponse2 = zApiResponseLoginResponse;
+
+export const zGetProjectInfoPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetProjectInfoResponse = zApiResponseProjectInfoResponse;
+
+export const zGetProjectMembersPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetProjectMembersResponse = zApiResponseListProjectMemberResponse;
 
 /**
  * OK

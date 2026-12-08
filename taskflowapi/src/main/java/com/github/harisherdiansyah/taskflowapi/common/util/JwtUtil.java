@@ -2,8 +2,6 @@ package com.github.harisherdiansyah.taskflowapi.common.util;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
@@ -23,6 +21,7 @@ public class JwtUtil {
   public static final String TOKEN_TYPE_CLAIM = "type";
   public static final String ACCESS_TOKEN_TYPE = "access";
   public static final String REFRESH_TOKEN_TYPE = "refresh";
+  public static final String USER_ID_CLAIM = "userId";
   public static final String EMAIL_CLAIM = "email";
 
   private final SecretKey signingKey;
@@ -45,17 +44,11 @@ public class JwtUtil {
   }
 
   public String generateAccessToken(UserPrincipal userPrincipal) {
-    Map<String, Object> claims = new HashMap<>();
-    claims.put(EMAIL_CLAIM, userPrincipal.getEmail());
-
-    return buildToken(userPrincipal.getUsername(), ACCESS_TOKEN_TYPE, accessTokenExpirationMs, claims);
+    return buildToken(userPrincipal, ACCESS_TOKEN_TYPE, accessTokenExpirationMs);
   }
 
   public String generateRefreshToken(UserPrincipal userPrincipal) {
-    Map<String, Object> claims = new HashMap<>();
-    claims.put(EMAIL_CLAIM, userPrincipal.getEmail());
-
-    return buildToken(userPrincipal.getUsername(), REFRESH_TOKEN_TYPE, refreshTokenExpirationMs, claims);
+    return buildToken(userPrincipal, REFRESH_TOKEN_TYPE, refreshTokenExpirationMs);
   }
 
   public Claims parseAccessToken(String token) {
@@ -64,6 +57,11 @@ public class JwtUtil {
 
   public Claims parseRefreshToken(String token) {
     return parseClaims(token, REFRESH_TOKEN_TYPE);
+  }
+
+  public UUID parseUserId(Claims claims) {
+    String userId = claims.get(USER_ID_CLAIM, String.class);
+    return userId != null ? UUID.fromString(userId) : null;
   }
 
   public String parseSubject(Claims claims) {
@@ -83,11 +81,10 @@ public class JwtUtil {
   }
 
   private String buildToken(
-      String subject,
+      UserPrincipal userPrincipal,
       String tokenType,
-      long expirationMs,
-      Map<String, Object> extraClaims) {
-    if (subject == null || subject.isBlank()) {
+      long expirationMs) {
+    if (userPrincipal == null || userPrincipal.getUsername() == null || userPrincipal.getUsername().isBlank()) {
       throw new IllegalArgumentException("Token subject must not be blank");
     }
 
@@ -95,17 +92,21 @@ public class JwtUtil {
     Date issuedAt = new Date(nowMillis);
     Date expiration = new Date(nowMillis + expirationMs);
 
-    var builder = Jwts.builder();
-    if (extraClaims != null && !extraClaims.isEmpty()) {
-      builder.claims(extraClaims);
+    var builder = Jwts.builder()
+        .id(UUID.randomUUID().toString())
+        .subject(userPrincipal.getUsername())
+        .issuedAt(issuedAt)
+        .expiration(expiration)
+        .claim(TOKEN_TYPE_CLAIM, tokenType);
+
+    if (userPrincipal.getId() != null) {
+      builder.claim(USER_ID_CLAIM, userPrincipal.getId().toString());
+    }
+    if (userPrincipal.getEmail() != null) {
+      builder.claim(EMAIL_CLAIM, userPrincipal.getEmail());
     }
 
     return builder
-        .id(UUID.randomUUID().toString())
-        .subject(subject)
-        .issuedAt(issuedAt)
-        .expiration(expiration)
-        .claim(TOKEN_TYPE_CLAIM, tokenType)
         .signWith(signingKey)
         .compact();
   }

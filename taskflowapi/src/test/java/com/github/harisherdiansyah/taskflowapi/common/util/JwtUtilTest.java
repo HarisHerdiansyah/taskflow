@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,12 +26,15 @@ class JwtUtilTest {
   private static final long REFRESH_EXPIRATION_MS = 300_000L;
 
   private JwtUtil jwtUtil;
+  private UUID userId;
   private UserPrincipal userPrincipal;
 
   @BeforeEach
   void setUp() {
     jwtUtil = new JwtUtil(SECRET, ACCESS_EXPIRATION_MS, REFRESH_EXPIRATION_MS);
+    userId = UUID.randomUUID();
     userPrincipal = UserPrincipal.builder()
+        .id(userId)
         .username("haris")
         .email("haris@example.com")
         .build();
@@ -40,6 +45,7 @@ class JwtUtilTest {
     String token = jwtUtil.generateAccessToken(userPrincipal);
     Claims claims = jwtUtil.parseAccessToken(token);
 
+    assertEquals(userId, jwtUtil.parseUserId(claims));
     assertEquals("haris", jwtUtil.parseSubject(claims));
     assertEquals("haris@example.com", jwtUtil.parseEmail(claims));
     assertEquals(JwtUtil.ACCESS_TOKEN_TYPE, claims.get(JwtUtil.TOKEN_TYPE_CLAIM, String.class));
@@ -54,6 +60,7 @@ class JwtUtilTest {
     String refreshToken2 = jwtUtil.generateRefreshToken(userPrincipal);
     Claims refreshClaims = jwtUtil.parseRefreshToken(refreshToken1);
 
+    assertEquals(userId, jwtUtil.parseUserId(refreshClaims));
     assertEquals("haris", refreshClaims.getSubject());
     assertEquals("haris@example.com", jwtUtil.parseEmail(refreshClaims));
     assertEquals(JwtUtil.REFRESH_TOKEN_TYPE, refreshClaims.get(JwtUtil.TOKEN_TYPE_CLAIM, String.class));

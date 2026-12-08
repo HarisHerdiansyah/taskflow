@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -121,7 +122,9 @@ class AuthenticationServiceTest {
 
   @Test
   void login_authenticatesStoresRedisSessionAndReturnsCookie() {
+    UUID userId = UUID.randomUUID();
     UserPrincipal principal = UserPrincipal.builder()
+        .id(userId)
         .username("harisdev")
         .email("haris@example.com")
         .build();
@@ -131,7 +134,9 @@ class AuthenticationServiceTest {
     LoginResult result = authService.login(new LoginRequest("haris@example.com", "Str0ng!Pass"));
 
     assertNotNull(result.response().accessToken());
-    assertEquals("harisdev", jwtUtil.parseSubject(jwtUtil.parseAccessToken(result.response().accessToken())));
+    var accessClaims = jwtUtil.parseAccessToken(result.response().accessToken());
+    assertEquals(userId, jwtUtil.parseUserId(accessClaims));
+    assertEquals("harisdev", jwtUtil.parseSubject(accessClaims));
 
     ResponseCookie cookie = result.refreshTokenCookie();
     assertEquals(AuthenticationService.REFRESH_TOKEN_COOKIE_NAME, cookie.getName());
@@ -145,7 +150,9 @@ class AuthenticationServiceTest {
 
   @Test
   void refresh_rotatesSessionWhenRedisKeyExists() {
+    UUID userId = UUID.randomUUID();
     UserPrincipal principal = UserPrincipal.builder()
+        .id(userId)
         .username("harisdev")
         .email("haris@example.com")
         .build();
@@ -160,6 +167,7 @@ class AuthenticationServiceTest {
     String newJti = jwtUtil.parseRefreshToken(result.refreshTokenCookie().getValue()).getId();
     verify(valueOperations).set("auth:" + newJti, "1", Duration.ofMillis(REFRESH_EXP_MS));
     assertNotNull(result.response().accessToken());
+    assertEquals(userId, jwtUtil.parseUserId(jwtUtil.parseAccessToken(result.response().accessToken())));
   }
 
   @Test

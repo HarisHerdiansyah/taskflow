@@ -21,6 +21,7 @@ public class UserPrincipalService implements UserDetailsService {
           .orElseThrow(() -> new UsernameNotFoundException(username));
 
       UserDetails userPrincipal = UserPrincipal.builder()
+          .id(user.getId())
           .username(user.getUsername())
           .email(user.getEmail())
           .password(user.getPassword())

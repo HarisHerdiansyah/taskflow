@@ -2,6 +2,7 @@ package com.github.harisherdiansyah.taskflowapi.auth;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 @Builder
 @RequiredArgsConstructor
 public class UserPrincipal implements UserDetails {
+  private final UUID id;
   private final String username;
   private final String email;
   private final String password;
@@ -20,6 +22,10 @@ public class UserPrincipal implements UserDetails {
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
     return List.of();
+  }
+
+  public UUID getId() {
+    return id;
   }
 
   @Override

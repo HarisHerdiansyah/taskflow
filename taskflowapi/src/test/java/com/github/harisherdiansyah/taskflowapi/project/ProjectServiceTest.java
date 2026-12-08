@@ -1,0 +1,127 @@
+package com.github.harisherdiansyah.taskflowapi.project;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
+import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
+import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
+import com.github.harisherdiansyah.taskflowapi.user.User;
+
+import jakarta.persistence.EntityManager;
+
+@ExtendWith(MockitoExtension.class)
+class ProjectServiceTest {
+
+  @Mock
+  private ProjectRepository projectRepo;
+
+  @Mock
+  private ProjectMemberRepository projectMemberRepo;
+
+  @Mock
+  private EntityManager entityManager;
+
+  private ProjectService projectService;
+
+  @BeforeEach
+  void setUp() {
+    projectService = new ProjectService(projectRepo, projectMemberRepo, entityManager);
+  }
+
+  @Test
+  void createProject_savesProjectAndAdminMemberWhenPrefixUnique() {
+    UUID creatorId = UUID.randomUUID();
+    User creatorRef = User.builder().id(creatorId).username("harisdev").email("haris@example.com").build();
+    NewProjectRequest request = new NewProjectRequest("Taskflow Core", "TFC", "Core backend project");
+
+    when(projectRepo.existsByCodePrefix("TFC")).thenReturn(false);
+    when(entityManager.getReference(User.class, creatorId)).thenReturn(creatorRef);
+    when(projectRepo.save(any(Project.class))).thenAnswer(inv -> {
+      Project p = inv.getArgument(0);
+      p.setId(UUID.randomUUID());
+      return p;
+    });
+
+    projectService.createProject(request, creatorId);
+
+    ArgumentCaptor<Project> projectCaptor = ArgumentCaptor.forClass(Project.class);
+    verify(projectRepo).save(projectCaptor.capture());
+    assertEquals("Taskflow Core", projectCaptor.getValue().getName());
+    assertEquals("TFC", projectCaptor.getValue().getCodePrefix());
+    assertEquals(creatorRef, projectCaptor.getValue().getCreator());
+
+    ArgumentCaptor<ProjectMember> memberCaptor = ArgumentCaptor.forClass(ProjectMember.class);
+    verify(projectMemberRepo).save(memberCaptor.capture());
+    assertEquals(ProjectRole.admin, memberCaptor.getValue().getRole());
+    assertEquals(creatorRef, memberCaptor.getValue().getUser());
+  }
+
+  @Test
+  void createProject_throwsDuplicateResourceWhenCodePrefixExists() {
+    when(projectRepo.existsByCodePrefix("TFC")).thenReturn(true);
+
+    assertThrows(
+        DuplicateResourceException.class,
+        () -> projectService.createProject(
+            new NewProjectRequest("Taskflow", "TFC", "Desc"),
+            UUID.randomUUID()));
+
+    verify(projectRepo, never()).save(any());
+    verify(projectMemberRepo, never()).save(any());
+  }
+
+  @Test
+  void getProjectInfo_returnsResponseWhenFoundAndThrowsWhenMissing() {
+    Project project = Project.builder()
+        .name("Taskflow Core")
+        .codePrefix("TFC")
+        .description("Core backend")
+        .status(ProjectStatus.on_going)
+        .build();
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(project));
+    when(projectRepo.findByCodePrefix("MISSING")).thenReturn(Optional.empty());
+
+    ProjectInfoResponse info = projectService.getProjectInfo("TFC");
+    assertEquals("Taskflow Core", info.name());
+    assertEquals("Core backend", info.description());
+    assertEquals(ProjectStatus.on_going, info.status());
+
+    assertThrows(DataNotFoundException.class, () -> projectService.getProjectInfo("MISSING"));
+  }
+
+  @Test
+  void getProjectMembers_returnsMembersWhenProjectExistsAndThrowsWhenMissing() {
+    List<ProjectMemberResponse> expected = List.of(
+        new ProjectMemberResponse("Haris Herdiansyah", "haris@example.com", ProjectRole.admin, OffsetDateTime.now()));
+    when(projectRepo.existsByCodePrefix("TFC")).thenReturn(true);
+    when(projectRepo.findProjectMembersByProjectCodePrefix("TFC")).thenReturn(expected);
+    when(projectRepo.existsByCodePrefix("MISSING")).thenReturn(false);
+
+    List<ProjectMemberResponse> members = projectService.getProjectMembers("TFC");
+    assertEquals(1, members.size());
+    assertEquals("Haris Herdiansyah", members.get(0).userName());
+    assertEquals(ProjectRole.admin, members.get(0).role());
+
+    assertThrows(DataNotFoundException.class, () -> projectService.getProjectMembers("MISSING"));
+  }
+}
+

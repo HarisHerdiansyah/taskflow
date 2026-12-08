@@ -1,24 +1,42 @@
 package com.github.harisherdiansyah.taskflowapi.user;
 
-import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.github.harisherdiansyah.taskflowapi.project.Project;
+import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
 @Entity
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"createdProjects", "projectMemberships"})
 @Table(name = "users")
 public class User {
+
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
@@ -41,6 +59,14 @@ public class User {
   @Builder.Default
   @Column(name = "is_verified", nullable = false)
   private boolean isVerified = false;
+
+  @Builder.Default
+  @OneToMany(mappedBy = "creator")
+  private List<Project> createdProjects = new ArrayList<>();
+
+  @Builder.Default
+  @OneToMany(mappedBy = "user")
+  private List<ProjectMember> projectMemberships = new ArrayList<>();
 
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)

@@ -1,0 +1,113 @@
+package com.github.harisherdiansyah.taskflowapi.project;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationRepository;
+import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
+import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
+import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.user.User;
+
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest
+@Transactional
+class ProjectIntegrationTest {
+
+  @Autowired
+  private WebApplicationContext context;
+
+  @Autowired
+  private AuthenticationRepository authRepo;
+
+  @Autowired
+  private JwtUtil jwtUtil;
+
+  @Autowired
+  private ObjectMapper objectMapper;
+
+  private MockMvc mockMvc;
+
+  @BeforeEach
+  void setUp() {
+    mockMvc = MockMvcBuilders.webAppContextSetup(context)
+        .apply(springSecurity())
+        .build();
+  }
+
+  @Test
+  void projectEndpoints_requireAuthenticationAndReturnNormalized401() throws Exception {
+    mockMvc.perform(get("/api/projects/TFC"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.success").value(false))
+        .andExpect(jsonPath("$.status").value(401))
+        .andExpect(jsonPath("$.path").value("/api/projects/TFC"));
+  }
+
+  @Test
+  void createGetInfoAndGetMembers_workEndToEndAgainstPostgres() throws Exception {
+    User user = authRepo.saveAndFlush(User.builder()
+        .username("integration_user")
+        .email("integration_user@example.com")
+        .firstName("Haris")
+        .lastName("Herdiansyah")
+        .password("hashed-password")
+        .build());
+
+    String accessToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(user.getId())
+        .username(user.getUsername())
+        .email(user.getEmail())
+        .build());
+
+    NewProjectRequest createRequest = new NewProjectRequest(
+        "Taskflow Integration",
+        "TFINT",
+        "End-to-end project integration test");
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(createRequest)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(createRequest)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.success").value(false))
+        .andExpect(jsonPath("$.status").value(409));
+
+    mockMvc.perform(get("/api/projects/TFINT")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.name").value("Taskflow Integration"))
+        .andExpect(jsonPath("$.data.status").value("on_going"));
+
+    mockMvc.perform(get("/api/projects/TFINT/members")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].userName").value("Haris Herdiansyah"))
+        .andExpect(jsonPath("$.data[0].email").value("integration_user@example.com"))
+        .andExpect(jsonPath("$.data[0].role").value("admin"))
+        .andExpect(jsonPath("$.data[0].joinedAt").exists());
+  }
+}
+

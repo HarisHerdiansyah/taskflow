@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 
 @Component
 @RequiredArgsConstructor
-public class JwtiFilterChain extends OncePerRequestFilter {
+public class JwtFilterChain extends OncePerRequestFilter {
   private final JwtUtil jwtUtil;
 
   @Override
@@ -33,10 +33,13 @@ public class JwtiFilterChain extends OncePerRequestFilter {
       try {
         final String accessToken = authHeader.substring(7);
         Claims tokenClaims = jwtUtil.parseAccessToken(accessToken);
-        UserPrincipal userPrincipal = UserPrincipal.builder().email(jwtUtil.parseEmail(tokenClaims))
-            .username(jwtUtil.parseSubject(tokenClaims)).build();
-        UsernamePasswordAuthenticationToken authToken =
-            new UsernamePasswordAuthenticationToken(userPrincipal, null, userPrincipal.getAuthorities());
+        UserPrincipal userPrincipal = UserPrincipal.builder()
+            .id(jwtUtil.parseUserId(tokenClaims))
+            .email(jwtUtil.parseEmail(tokenClaims))
+            .username(jwtUtil.parseSubject(tokenClaims))
+            .build();
+        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userPrincipal, null,
+            userPrincipal.getAuthorities());
         SecurityContextHolder.getContext().setAuthentication(authToken);
       } catch (Exception ex) {
         SecurityContextHolder.clearContext();

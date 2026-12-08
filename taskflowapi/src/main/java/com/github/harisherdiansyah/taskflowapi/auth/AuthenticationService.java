@@ -1,6 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.auth;
 
 import java.time.Duration;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -92,9 +93,14 @@ public class AuthenticationService {
 
     redisTemplate.delete(sessionKey);
 
+    UUID userId = jwtUtil.parseUserId(rtClaims);
     String username = jwtUtil.parseSubject(rtClaims);
     String email = jwtUtil.parseEmail(rtClaims);
-    UserPrincipal userPrincipal = UserPrincipal.builder().username(username).email(email).build();
+    UserPrincipal userPrincipal = UserPrincipal.builder()
+        .id(userId)
+        .username(username)
+        .email(email)
+        .build();
 
     return createSession(userPrincipal);
   }

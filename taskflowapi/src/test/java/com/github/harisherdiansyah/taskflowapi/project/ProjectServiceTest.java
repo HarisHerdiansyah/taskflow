@@ -18,10 +18,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+
+import com.github.harisherdiansyah.taskflowapi.common.event.ProjectCreatedEvent;
 
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 import com.github.harisherdiansyah.taskflowapi.user.User;
@@ -40,16 +44,20 @@ class ProjectServiceTest {
   @Mock
   private EntityManager entityManager;
 
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
+
   private ProjectService projectService;
 
   @BeforeEach
   void setUp() {
-    projectService = new ProjectService(projectRepo, projectMemberRepo, entityManager);
+    projectService = new ProjectService(projectRepo, projectMemberRepo, entityManager, eventPublisher);
   }
 
   @Test
   void createProject_savesProjectAndAdminMemberWhenPrefixUnique() {
     UUID creatorId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
     User creatorRef = User.builder().id(creatorId).username("harisdev").email("haris@example.com").build();
     NewProjectRequest request = new NewProjectRequest("Taskflow Core", "TFC", "Core backend project");
 
@@ -57,7 +65,7 @@ class ProjectServiceTest {
     when(entityManager.getReference(User.class, creatorId)).thenReturn(creatorRef);
     when(projectRepo.save(any(Project.class))).thenAnswer(inv -> {
       Project p = inv.getArgument(0);
-      p.setId(UUID.randomUUID());
+      p.setId(projectId);
       return p;
     });
 
@@ -73,6 +81,7 @@ class ProjectServiceTest {
     verify(projectMemberRepo).save(memberCaptor.capture());
     assertEquals(ProjectRole.admin, memberCaptor.getValue().getRole());
     assertEquals(creatorRef, memberCaptor.getValue().getUser());
+    verify(eventPublisher).publishEvent(new ProjectCreatedEvent(projectId));
   }
 
   @Test
@@ -122,6 +131,21 @@ class ProjectServiceTest {
     assertEquals(ProjectRole.admin, members.get(0).role());
 
     assertThrows(DataNotFoundException.class, () -> projectService.getProjectMembers("MISSING"));
+  }
+
+  @Test
+  void getProjectList_returnsAggregatedProjectsForUser() {
+    UUID userId = UUID.randomUUID();
+    List<ProjectAggregateResponse> expected = List.of(
+        new ProjectAggregateResponse("Taskflow Core", ProjectStatus.on_going, 5L, 3L));
+    when(projectRepo.findProjectListAgg(userId)).thenReturn(expected);
+
+    List<ProjectAggregateResponse> result = projectService.getProjectList(userId);
+
+    assertEquals(1, result.size());
+    assertEquals("Taskflow Core", result.get(0).projectName());
+    assertEquals(5L, result.get(0).totalTicket());
+    assertEquals(3L, result.get(0).totalMember());
   }
 }
 

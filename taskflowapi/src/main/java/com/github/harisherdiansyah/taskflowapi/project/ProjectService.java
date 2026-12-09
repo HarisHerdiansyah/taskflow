@@ -3,12 +3,15 @@ package com.github.harisherdiansyah.taskflowapi.project;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.github.harisherdiansyah.taskflowapi.common.event.ProjectCreatedEvent;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 import com.github.harisherdiansyah.taskflowapi.user.User;
@@ -22,6 +25,7 @@ public class ProjectService {
   private final ProjectRepository projectRepo;
   private final ProjectMemberRepository projectMemberRepo;
   private final EntityManager entityManager;
+  private final ApplicationEventPublisher eventPublisher;
 
   @Transactional
   public void createProject(NewProjectRequest newProjectRequest, UUID creatorId) {
@@ -47,6 +51,12 @@ public class ProjectService {
         .build();
 
     projectMemberRepo.save(projectAdmin);
+    eventPublisher.publishEvent(new ProjectCreatedEvent(savedProject.getId()));
+  }
+
+  @Transactional(readOnly = true)
+  public List<ProjectAggregateResponse> getProjectList(UUID userId) {
+    return projectRepo.findProjectListAgg(userId);
   }
 
   @Transactional(readOnly = true)

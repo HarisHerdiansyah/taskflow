@@ -1,5 +1,8 @@
 package com.github.harisherdiansyah.taskflowapi.project;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -7,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,8 +28,10 @@ import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationRepository;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.TicketStatus;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 
+import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
@@ -42,6 +49,9 @@ class ProjectIntegrationTest {
 
   @Autowired
   private ObjectMapper objectMapper;
+
+  @Autowired
+  private EntityManager entityManager;
 
   private MockMvc mockMvc;
 
@@ -121,6 +131,29 @@ class ProjectIntegrationTest {
         .andExpect(jsonPath("$.data[0].email").value("integration_user@example.com"))
         .andExpect(jsonPath("$.data[0].role").value("admin"))
         .andExpect(jsonPath("$.data[0].joinedAt").exists());
+
+    mockMvc.perform(get("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].projectName").value("Taskflow Integration"))
+        .andExpect(jsonPath("$.data[0].projectStatus").value("on_going"))
+        .andExpect(jsonPath("$.data[0].totalTicket").value(0))
+        .andExpect(jsonPath("$.data[0].totalMember").value(1));
+
+    List<TicketStatus> statuses = entityManager
+        .createQuery(
+            "SELECT ts FROM TicketStatus ts WHERE ts.project.codePrefix = :codePrefix ORDER BY ts.sortOrder ASC",
+            TicketStatus.class)
+        .setParameter("codePrefix", "TFINT")
+        .getResultList();
+
+    assertEquals(3, statuses.size());
+    assertEquals("TODO", statuses.get(0).getName());
+    assertFalse(statuses.get(0).isDone());
+    assertEquals("IN PROGRESS", statuses.get(1).getName());
+    assertFalse(statuses.get(1).isDone());
+    assertEquals("DONE", statuses.get(2).getName());
+    assertTrue(statuses.get(2).isDone());
   }
 }
 

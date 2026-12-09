@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
@@ -31,6 +32,14 @@ import lombok.RequiredArgsConstructor;
 public class ProjectController {
 
   private final ProjectService projectService;
+
+  @GetMapping
+  public ResponseEntity<ApiResponse<List<ProjectAggregateResponse>>> getProjectList(
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    List<ProjectAggregateResponse> response = projectService.getProjectList(userPrincipal.getId());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project list retrieved.", response));
+  }
 
   @PostMapping
   public ResponseEntity<ApiResponse<Void>> createProject(@Valid @RequestBody NewProjectRequest request,

@@ -30,6 +30,7 @@ import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.GlobalExceptionHandler;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 
@@ -121,6 +122,20 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data[0].userName").value("Haris Herdiansyah"))
         .andExpect(jsonPath("$.data[0].email").value("haris@example.com"))
         .andExpect(jsonPath("$.data[0].role").value("admin"));
+  }
+
+  @Test
+  void getProjectList_returnsAggregatedProjectsForAuthenticatedUser() throws Exception {
+    when(projectService.getProjectList(userId)).thenReturn(List.of(
+        new ProjectAggregateResponse("Taskflow Core", ProjectStatus.on_going, 4L, 2L)));
+
+    mockMvc.perform(get("/api/projects"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true))
+        .andExpect(jsonPath("$.data[0].projectName").value("Taskflow Core"))
+        .andExpect(jsonPath("$.data[0].projectStatus").value("on_going"))
+        .andExpect(jsonPath("$.data[0].totalTicket").value(4))
+        .andExpect(jsonPath("$.data[0].totalMember").value(2));
   }
 }
 

@@ -56,6 +56,25 @@ export type LoginRequest = {
     password: string;
 };
 
+export type ApiResponseListProjectAggregateResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<ProjectAggregateResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type ProjectAggregateResponse = {
+    projectName: string;
+    projectStatus: 'on_hold' | 'on_going' | 'teminated' | 'done';
+    totalTicket?: number;
+    totalMember?: number;
+};
+
 export type ApiResponseProjectInfoResponse = {
     success: boolean;
     status: number;
@@ -96,6 +115,22 @@ export type ProjectMemberResponse = {
 export type HealthResponse = {
     status: string;
 };
+
+export type GetProjectListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/projects';
+};
+
+export type GetProjectListResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListProjectAggregateResponse;
+};
+
+export type GetProjectListResponse = GetProjectListResponses[keyof GetProjectListResponses];
 
 export type CreateProjectData = {
     body: NewProjectRequest;

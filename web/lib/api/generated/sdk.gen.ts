@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateProjectData, CreateProjectResponses, GetProjectInfoData, GetProjectInfoResponses, GetProjectMembersData, GetProjectMembersResponses, HealthData, HealthResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ResetPasswordData, ResetPasswordResponses } from './types.gen';
+import type { CreateProjectData, CreateProjectResponses, GetProjectInfoData, GetProjectInfoResponses, GetProjectListData, GetProjectListResponses, GetProjectMembersData, GetProjectMembersResponses, HealthData, HealthResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ResetPasswordData, ResetPasswordResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,8 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const getProjectList = <ThrowOnError extends boolean = false>(options?: Options<GetProjectListData, ThrowOnError>): RequestResult<GetProjectListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetProjectListResponses, unknown, ThrowOnError>({ url: '/api/projects', ...options });
 
 export const createProject = <ThrowOnError extends boolean = false>(options: Options<CreateProjectData, ThrowOnError>): RequestResult<CreateProjectResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateProjectResponses, unknown, ThrowOnError>({
     url: '/api/projects',

@@ -50,6 +50,28 @@ export const zLoginRequest = z.object({
     password: z.string().min(1)
 });
 
+export const zProjectAggregateResponse = z.object({
+    projectName: z.string(),
+    projectStatus: z.enum([
+        'on_hold',
+        'on_going',
+        'teminated',
+        'done'
+    ]),
+    totalTicket: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional(),
+    totalMember: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional()
+});
+
+export const zApiResponseListProjectAggregateResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zProjectAggregateResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zProjectInfoResponse = z.object({
     name: z.string(),
     description: z.string(),
@@ -95,6 +117,11 @@ export const zApiResponseListProjectMemberResponse = z.object({
 export const zHealthResponse = z.object({
     status: z.string()
 });
+
+/**
+ * OK
+ */
+export const zGetProjectListResponse = zApiResponseListProjectAggregateResponse;
 
 export const zCreateProjectBody = zNewProjectRequest;
 

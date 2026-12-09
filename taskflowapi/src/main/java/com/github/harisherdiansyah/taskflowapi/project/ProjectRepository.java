@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 
 @Repository
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
@@ -30,4 +31,30 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
       WHERE p.codePrefix = :codePrefix
       """)
   List<ProjectMemberResponse> findProjectMembersByProjectCodePrefix(@Param("codePrefix") String codePrefix);
+
+  default List<ProjectAggregateResponse> findProjectListAgg(UUID userId) {
+    return findProjectListAgg(userId, List.of(ProjectRole.admin, ProjectRole.maintainer));
+  }
+
+  @Query("""
+      SELECT new com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse(
+          p.name,
+          p.status,
+          COUNT(DISTINCT t.id),
+          (
+              SELECT COUNT(pmSub.id) FROM ProjectMember pmSub
+              WHERE pmSub.project = p
+          )
+      )
+      FROM ProjectMember pm
+      INNER JOIN pm.project p
+      LEFT JOIN Ticket t
+        ON t.project = p
+        AND (pm.role IN :privilegedRoles OR t.isVisibleToMember = true)
+      WHERE pm.user.id = :userId
+      GROUP BY p.id, p.name, p.status
+      """)
+  List<ProjectAggregateResponse> findProjectListAgg(
+      @Param("userId") UUID userId,
+      @Param("privilegedRoles") List<ProjectRole> privilegedRoles);
 }

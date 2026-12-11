@@ -82,13 +82,23 @@ public class AuthenticationService {
   }
 
   public LoginResult refresh(String rt) {
-    Claims rtClaims = jwtUtil.parseRefreshToken(rt);
+    if (!StringUtils.hasText(rt)) {
+      throw new ForbiddenException("Refresh token is missing.");
+    }
+
+    Claims rtClaims;
+    try {
+      rtClaims = jwtUtil.parseRefreshToken(rt);
+    } catch (JwtException | IllegalArgumentException ex) {
+      throw new ForbiddenException("Refresh token is invalid or expired.");
+    }
+
     String currentRtJti = rtClaims.getId();
     String sessionKey = String.format("auth:%s", currentRtJti);
     Boolean hasKey = redisTemplate.hasKey(sessionKey);
 
     if (!Boolean.TRUE.equals(hasKey)) {
-      throw new ForbiddenException("Refresh token session is invalid or expired.");
+      throw new ForbiddenException("Session not found or has been revoked.");
     }
 
     redisTemplate.delete(sessionKey);

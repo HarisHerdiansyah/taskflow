@@ -182,6 +182,8 @@ class AuthenticationServiceTest {
     when(redisTemplate.hasKey("auth:" + jti)).thenReturn(false);
 
     assertThrows(ForbiddenException.class, () -> authService.refresh(rt));
+    assertThrows(ForbiddenException.class, () -> authService.refresh(""));
+    assertThrows(ForbiddenException.class, () -> authService.refresh("invalid.jwt.token"));
     verify(valueOperations, never()).set(anyString(), anyString(), any(Duration.class));
   }
 

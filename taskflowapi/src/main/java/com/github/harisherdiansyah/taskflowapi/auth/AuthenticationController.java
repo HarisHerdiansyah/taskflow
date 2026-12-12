@@ -13,7 +13,9 @@ import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginR
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ResendVerificationRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.VerifyEmailRequest;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 
 import org.springframework.web.bind.annotation.RequestBody;
@@ -69,5 +71,19 @@ public class AuthenticationController {
     authService.resetPassword(resetPasswordRequest);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.success(HttpStatus.CREATED, "Reset password success."));
+  }
+
+  @PostMapping("/verify-email")
+  public ResponseEntity<ApiResponse<Void>> verifyEmail(
+      @Valid @RequestBody VerifyEmailRequest verifyEmailRequest) {
+    // TODO: Implement email verification
+    return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Email verified."));
+  }
+
+  @PostMapping("/resend-verification")
+  public ResponseEntity<ApiResponse<Void>> resendVerification(
+      @Valid @RequestBody ResendVerificationRequest resendVerificationRequest) {
+    // TODO: Implement resend verification email
+    return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Verification email sent."));
   }
 }

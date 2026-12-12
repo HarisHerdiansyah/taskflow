@@ -18,9 +18,18 @@ export const zApiResponseVoid = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zVerifyEmailRequest = z.object({
+    token: z.string().min(1)
+});
+
 export const zResetPasswordRequest = z.object({
     email: z.string().email().min(0).max(100),
     newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
+});
+
+export const zResendVerificationRequest = z.object({
+    email: z.string().email().min(0).max(100),
+    password: z.string().min(1)
 });
 
 export const zRegisterRequest = z.object({
@@ -130,12 +139,26 @@ export const zCreateProjectBody = zNewProjectRequest;
  */
 export const zCreateProjectResponse = zApiResponseVoid;
 
+export const zVerifyEmailBody = zVerifyEmailRequest;
+
+/**
+ * OK
+ */
+export const zVerifyEmailResponse = zApiResponseVoid;
+
 export const zResetPasswordBody = zResetPasswordRequest;
 
 /**
  * OK
  */
 export const zResetPasswordResponse = zApiResponseVoid;
+
+export const zResendVerificationBody = zResendVerificationRequest;
+
+/**
+ * OK
+ */
+export const zResendVerificationResponse = zApiResponseVoid;
 
 export const zRegisterBody = zRegisterRequest;
 

@@ -22,9 +22,18 @@ export type ApiResponseVoid = {
     timestamp: string;
 };
 
+export type VerifyEmailRequest = {
+    token: string;
+};
+
 export type ResetPasswordRequest = {
     email: string;
     newPassword: string;
+};
+
+export type ResendVerificationRequest = {
+    email: string;
+    password: string;
 };
 
 export type RegisterRequest = {
@@ -148,6 +157,22 @@ export type CreateProjectResponses = {
 
 export type CreateProjectResponse = CreateProjectResponses[keyof CreateProjectResponses];
 
+export type VerifyEmailData = {
+    body: VerifyEmailRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/verify-email';
+};
+
+export type VerifyEmailResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type VerifyEmailResponse = VerifyEmailResponses[keyof VerifyEmailResponses];
+
 export type ResetPasswordData = {
     body: ResetPasswordRequest;
     path?: never;
@@ -163,6 +188,22 @@ export type ResetPasswordResponses = {
 };
 
 export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
+
+export type ResendVerificationData = {
+    body: ResendVerificationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/resend-verification';
+};
+
+export type ResendVerificationResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ResendVerificationResponse = ResendVerificationResponses[keyof ResendVerificationResponses];
 
 export type RegisterData = {
     body: RegisterRequest;

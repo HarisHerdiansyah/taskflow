@@ -33,6 +33,20 @@ services:
       timeout: 5s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAIL_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - taskflow-net
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   api:
     profiles: ["full"]
     build:
@@ -45,6 +59,8 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-taskflow}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
       API_PORT: 8080
     ports:
       - "${API_PORT:-8080}:8080"
@@ -52,6 +68,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     networks:
       - taskflow-net

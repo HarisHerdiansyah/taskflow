@@ -77,7 +77,7 @@ export default function RegisterForm({
     setIsLoading(true);
 
     try {
-      const { data, error } = await register({
+      const { error } = await register({
         client: apiClient,
         body: {
           firstName: values.firstName,
@@ -93,7 +93,9 @@ export default function RegisterForm({
         return;
       }
 
-      toast.success(data?.message ?? "Account created! Please login.");
+      toast.success(
+        "Account created! Please check your email to verify your account.",
+      );
       onSuccess();
     } catch {
       toast.error("Unable to reach the server. Please try again.");

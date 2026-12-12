@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -16,6 +17,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { zResendVerificationRequest } from "@/lib/api/generated/zod.gen";
+import { resendVerification } from "@/lib/api/generated";
+import { apiClient } from "@/lib/api/client";
+import { handleApiFormError } from "@/lib/api/errors";
 
 const resendVerificationSchema = zResendVerificationRequest.extend({
   password: z.string().min(1, { message: "Password is required" }),
@@ -46,9 +50,26 @@ export default function ResendVerificationForm({
     setIsLoading(true);
 
     try {
-      // TODO: Call resendVerification({ client: apiClient, body: values })
-      void values;
+      const { data, error } = await resendVerification({
+        client: apiClient,
+        body: values,
+      });
+
+      if (error) {
+        handleApiFormError(
+          error,
+          values,
+          form.setError,
+          "Failed to resend verification email",
+        );
+        return;
+      }
+
+      toast.success(data?.message ?? "Verification email sent.");
+      form.reset({ email: values.email, password: "" });
       onSuccess?.();
+    } catch {
+      toast.error("Unable to reach the server. Please try again.");
     } finally {
       setIsLoading(false);
     }

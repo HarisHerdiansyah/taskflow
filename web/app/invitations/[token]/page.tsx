@@ -1,8 +1,9 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ensureSession } from "@/lib/api/client";
 
-// TODO: Replace with real invitation query by token and actual session state.
+// TODO: Replace with real invitation query by token.
 const MOCK_INVITATION = {
   projectName: "MEA Project",
   inviter: "Jane Smith",
@@ -23,7 +25,6 @@ const MOCK_INVITATION = {
   role: "MEMBER" as const,
   status: "PENDING" as "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED",
 };
-const IS_LOGGED_IN = true;
 
 export default function InvitationPage({
   params,
@@ -33,7 +34,25 @@ export default function InvitationPage({
   const { token } = use(params);
   const router = useRouter();
   const [loading, setLoading] = useState<"accept" | "decline" | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const inv = MOCK_INVITATION;
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkSession() {
+      const authenticated = await ensureSession();
+      if (active) {
+        setIsLoggedIn(authenticated);
+      }
+    }
+
+    checkSession();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const respond = async (action: "accept" | "decline") => {
     setLoading(action);
@@ -83,7 +102,11 @@ export default function InvitationPage({
             <Button asChild className="w-full">
               <Link href="/dashboard">Go to Dashboard</Link>
             </Button>
-          ) : IS_LOGGED_IN ? (
+          ) : isLoggedIn === null ? (
+            <div className="flex w-full justify-center py-2">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : isLoggedIn ? (
             <div className="flex w-full gap-2">
               <Button
                 variant="outline"

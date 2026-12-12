@@ -24,18 +24,20 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { zLoginRequest } from "@/lib/api/generated/zod.gen";
+import { login } from "@/lib/api/generated";
+import { apiClient } from "@/lib/api/client";
+import { handleApiFormError } from "@/lib/api/errors";
 
-const loginSchema = z.object({
-  email: z.string().email({ message: "Please enter a valid email address" }),
-  password: z
-    .string()
-    .min(6, { message: "Password must be at least 6 characters" }),
+const loginSchema = zLoginRequest.extend({
+  password: z.string().min(1, { message: "Password is required" }),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 interface LoginFormProps {
-  onSuccess: () => void;
+  onSuccess?: () => void;
   defaultEmail?: string;
   redirectTo?: string;
 }
@@ -56,16 +58,25 @@ export default function LoginForm({
     },
   });
 
-  async function onSubmit(data: LoginFormValues) {
+  async function onSubmit(values: LoginFormValues) {
     setIsLoading(true);
 
     try {
-      console.log("Login data:", data);
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      onSuccess();
-      router.push(redirectTo);
-    } catch (error) {
-      console.error("Login failed:", error);
+      const { data, error } = await login({
+        client: apiClient,
+        body: values,
+      });
+
+      if (error) {
+        handleApiFormError(error, values, form.setError, "Login failed");
+        return;
+      }
+
+      toast.success(data?.message ?? "Login success.");
+      onSuccess?.();
+      router.replace(redirectTo);
+    } catch {
+      toast.error("Unable to reach the server. Please try again.");
     } finally {
       setIsLoading(false);
     }

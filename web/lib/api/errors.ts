@@ -1,0 +1,27 @@
+import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
+import { toast } from "sonner";
+import type { ApiResponseVoid } from "./generated/types.gen";
+
+/**
+ * Maps backend field validation errors onto React Hook Form fields and displays
+ * the response error message in a toast notification.
+ */
+export function handleApiFormError<TFieldValues extends FieldValues>(
+  error: unknown,
+  values: TFieldValues,
+  setError: UseFormSetError<TFieldValues>,
+  fallbackMessage: string,
+): void {
+  const apiError = error as Partial<ApiResponseVoid> | undefined;
+
+  if (apiError?.errors) {
+    for (const [field, message] of Object.entries(apiError.errors)) {
+      if (field in values) {
+        setError(field as Path<TFieldValues>, { message });
+      }
+    }
+  }
+
+  toast.error(apiError?.message ?? fallbackMessage);
+}
+

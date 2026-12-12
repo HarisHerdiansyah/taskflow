@@ -13,14 +13,34 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Kanban, LogOut, User } from "lucide-react";
+import { logout } from "@/lib/api/generated";
+import type { ApiResponseVoid } from "@/lib/api/generated/types.gen";
+import { apiClient, clearAccessToken } from "@/lib/api/client";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
 
-  const handleLogout = () => {
-    toast("Logged out successfully");
-    router.push("/auth");
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
+    try {
+      const { data, error } = await logout({ client: apiClient });
+      if (error) {
+        const apiError = error as Partial<ApiResponseVoid> | undefined;
+        toast.error(apiError?.message ?? "Logout failed");
+      } else {
+        toast.success(data?.message ?? "Logged out successfully");
+      }
+    } catch {
+      toast.error("Unable to reach the server. Local session cleared.");
+    } finally {
+      clearAccessToken();
+      setIsLoggingOut(false);
+      router.replace("/auth");
+    }
   };
 
   return (
@@ -59,6 +79,7 @@ export default function Navbar() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={handleLogout}
+                disabled={isLoggingOut}
                 className="flex cursor-pointer items-center text-destructive focus:text-destructive"
               >
                 <LogOut className="mr-2 h-4 w-4" />

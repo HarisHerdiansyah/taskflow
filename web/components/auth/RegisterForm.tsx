@@ -23,17 +23,25 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { zRegisterRequest } from "@/lib/api/generated/zod.gen";
+import { register } from "@/lib/api/generated";
+import { apiClient } from "@/lib/api/client";
+import { handleApiFormError } from "@/lib/api/errors";
+import { toast } from "sonner";
 
-const registerSchema = z
-  .object({
-    firstName: z.string().min(1, { message: "First name is required" }),
-    lastName: z.string().min(1, { message: "Last name is required" }),
-    nickname: z.string().min(2, { message: "Nickname must be at least 2 characters" }),
-    email: z.string().email({ message: "Please enter a valid email address" }),
-    password: z
+const registerSchema = zRegisterRequest
+  .extend({
+    password: zRegisterRequest.shape.password.refine(
+      (val) =>
+        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/.test(val),
+      {
+        message:
+          "Password must include uppercase, lowercase, number, and special character",
+      },
+    ),
+    confirmPassword: z
       .string()
-      .min(6, { message: "Password must be at least 6 characters" }),
-    confirmPassword: z.string(),
+      .min(1, { message: "Please confirm your password" }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
@@ -58,22 +66,37 @@ export default function RegisterForm({
     defaultValues: {
       firstName: "",
       lastName: "",
-      nickname: "",
+      username: "",
       email: defaultEmail,
       password: "",
       confirmPassword: "",
     },
   });
 
-  async function onSubmit(data: RegisterFormValues) {
+  async function onSubmit(values: RegisterFormValues) {
     setIsLoading(true);
 
     try {
-      console.log("Registration data:", data);
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const { data, error } = await register({
+        client: apiClient,
+        body: {
+          firstName: values.firstName,
+          lastName: values.lastName,
+          username: values.username,
+          email: values.email,
+          password: values.password,
+        },
+      });
+
+      if (error) {
+        handleApiFormError(error, values, form.setError, "Registration failed");
+        return;
+      }
+
+      toast.success(data?.message ?? "Account created! Please login.");
       onSuccess();
-    } catch (error) {
-      console.error("Registration failed:", error);
+    } catch {
+      toast.error("Unable to reach the server. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -91,39 +114,39 @@ export default function RegisterForm({
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-            <FormField
-              control={form.control}
-              name="firstName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>First Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="John" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="lastName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Last Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Doe" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+              <FormField
+                control={form.control}
+                name="firstName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>First Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="John" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="lastName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Last Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
             <FormField
               control={form.control}
-              name="nickname"
+              name="username"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nickname</FormLabel>
+                  <FormLabel>Username</FormLabel>
                   <FormControl>
                     <Input placeholder="johnny" {...field} />
                   </FormControl>

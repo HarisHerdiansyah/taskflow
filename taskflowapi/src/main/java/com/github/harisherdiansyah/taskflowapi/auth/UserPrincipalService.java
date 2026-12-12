@@ -25,6 +25,7 @@ public class UserPrincipalService implements UserDetailsService {
           .username(user.getUsername())
           .email(user.getEmail())
           .password(user.getPassword())
+          .isVerified(user.isVerified())
           .build();
 
       return userPrincipal;

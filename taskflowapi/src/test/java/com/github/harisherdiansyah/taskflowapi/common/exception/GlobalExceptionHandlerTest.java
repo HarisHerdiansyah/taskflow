@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -126,6 +127,38 @@ class GlobalExceptionHandlerTest {
     assertFalse(body.isSuccess());
     assertEquals(500, body.getStatus());
     assertEquals("An unexpected error occurred", body.getMessage());
+  }
+
+  @Test
+  void handleBadRequest_returnsBadRequestApiResponse() {
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/verify-email");
+
+    ResponseEntity<ApiResponse<Void>> response = handler.handleBadRequest(
+        new BadRequestException("Token is already invalid."),
+        request);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    ApiResponse<Void> body = response.getBody();
+    assertNotNull(body);
+    assertFalse(body.isSuccess());
+    assertEquals(400, body.getStatus());
+    assertEquals("Token is already invalid.", body.getMessage());
+  }
+
+  @Test
+  void handleDisabled_returnsForbiddenApiResponse() {
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+
+    ResponseEntity<ApiResponse<Void>> response = handler.handleDisabled(
+        new DisabledException("User is disabled"),
+        request);
+
+    assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+    ApiResponse<Void> body = response.getBody();
+    assertNotNull(body);
+    assertFalse(body.isSuccess());
+    assertEquals(403, body.getStatus());
+    assertEquals("Please verify your email before logging in.", body.getMessage());
   }
 
   private static final class SampleController {

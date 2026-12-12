@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,14 +31,21 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ResendVerificationRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.VerifyEmailRequest;
+import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
+import com.github.harisherdiansyah.taskflowapi.common.service.EmailService;
+import com.github.harisherdiansyah.taskflowapi.common.service.SendEmailDTO;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 
@@ -47,6 +55,8 @@ class AuthenticationServiceTest {
   private static final String JWT_SECRET = "test-secret-key-that-is-definitely-at-least-32-bytes";
   private static final long ACCESS_EXP_MS = 900_000L;
   private static final long REFRESH_EXP_MS = 604_800_000L;
+  private static final long EMAIL_VERIFICATION_EXP_MS = 900_000L;
+  private static final String FRONTEND_ORIGIN = "http://localhost:3000";
 
   @Mock
   private AuthenticationRepository authRepo;
@@ -63,6 +73,12 @@ class AuthenticationServiceTest {
   @Mock
   private AuthenticationManager authenticationManager;
 
+  @Mock
+  private EmailService emailService;
+
+  @Mock
+  private TransactionTemplate transactionTemplate;
+
   private JwtUtil jwtUtil;
   private AuthenticationService authService;
 
@@ -74,10 +90,18 @@ class AuthenticationServiceTest {
         passwordEncoder,
         redisTemplate,
         jwtUtil,
-        authenticationManager);
+        authenticationManager,
+        emailService,
+        transactionTemplate);
     ReflectionTestUtils.setField(authService, "refreshTokenExpirationMs", REFRESH_EXP_MS);
     ReflectionTestUtils.setField(authService, "cookieSecure", false);
+    ReflectionTestUtils.setField(authService, "frontendOrigin", FRONTEND_ORIGIN);
+    ReflectionTestUtils.setField(authService, "emailVerificationExpirationMs", EMAIL_VERIFICATION_EXP_MS);
     lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
+      TransactionCallback<?> callback = invocation.getArgument(0);
+      return callback.doInTransaction(null);
+    });
   }
 
   @Test
@@ -92,17 +116,27 @@ class AuthenticationServiceTest {
     when(authRepo.existsByUsername("harisdev")).thenReturn(false);
     when(authRepo.existsByEmail("haris@example.com")).thenReturn(false);
     when(passwordEncoder.encode("Str0ng!Pass")).thenReturn("hashed-pass");
+    when(authRepo.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
+      User user = invocation.getArgument(0);
+      user.setId(UUID.randomUUID());
+      return user;
+    });
 
     authService.register(request);
 
     ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-    verify(authRepo).save(userCaptor.capture());
+    verify(authRepo).saveAndFlush(userCaptor.capture());
     User saved = userCaptor.getValue();
     assertEquals("harisdev", saved.getUsername());
     assertEquals("haris@example.com", saved.getEmail());
     assertEquals("Haris", saved.getFirstName());
     assertEquals("Herdiansyah", saved.getLastName());
     assertEquals("hashed-pass", saved.getPassword());
+    verify(valueOperations).set(
+        startsWith("verification:"),
+        eq(saved.getId().toString()),
+        eq(Duration.ofMillis(EMAIL_VERIFICATION_EXP_MS)));
+    verify(emailService).sendEmail(any(SendEmailDTO.class));
   }
 
   @Test
@@ -117,7 +151,8 @@ class AuthenticationServiceTest {
     when(authRepo.existsByUsername("harisdev")).thenReturn(true);
 
     assertThrows(DuplicateResourceException.class, () -> authService.register(request));
-    verify(authRepo, never()).save(any());
+    verify(authRepo, never()).saveAndFlush(any());
+    verify(emailService, never()).sendEmail(any());
   }
 
   @Test
@@ -241,5 +276,94 @@ class AuthenticationServiceTest {
         DataNotFoundException.class,
         () -> authService.resetPassword(new ResetPasswordRequest("missing@example.com", "NewStr0ng!Pass")));
     verify(authRepo, never()).save(any());
+  }
+
+  @Test
+  void verifyEmail_marksUserVerifiedAndDeletesRedisToken() {
+    UUID userId = UUID.randomUUID();
+    String token = UUID.randomUUID().toString();
+    String key = "verification:" + token;
+    User user = User.builder()
+        .id(userId)
+        .username("harisdev")
+        .email("haris@example.com")
+        .firstName("Haris")
+        .lastName("Herdiansyah")
+        .password("hashed-pass")
+        .isVerified(false)
+        .build();
+
+    when(valueOperations.get(key)).thenReturn(userId.toString());
+    when(authRepo.findById(userId)).thenReturn(Optional.of(user));
+
+    authService.verifyEmail(new VerifyEmailRequest(token));
+
+    assertTrue(user.isVerified());
+    verify(authRepo).save(user);
+    verify(redisTemplate).delete(key);
+  }
+
+  @Test
+  void verifyEmail_throwsBadRequestWhenTokenMissingOrExpired() {
+    when(valueOperations.get("verification:expired-token")).thenReturn(null);
+
+    assertThrows(
+        BadRequestException.class,
+        () -> authService.verifyEmail(new VerifyEmailRequest("expired-token")));
+    verify(authRepo, never()).save(any());
+    verify(redisTemplate, never()).delete(anyString());
+  }
+
+  @Test
+  void resendVerification_storesTokenAndSendsEmailWhenCredentialsMatchAndUnverified() {
+    UUID userId = UUID.randomUUID();
+    User user = User.builder()
+        .id(userId)
+        .username("harisdev")
+        .email("haris@example.com")
+        .firstName("Haris")
+        .lastName("Herdiansyah")
+        .password("hashed-pass")
+        .isVerified(false)
+        .build();
+
+    when(authRepo.findByEmail("haris@example.com")).thenReturn(Optional.of(user));
+    when(passwordEncoder.matches("Str0ng!Pass", "hashed-pass")).thenReturn(true);
+
+    authService.resendVerification(new ResendVerificationRequest("haris@example.com", "Str0ng!Pass"));
+
+    verify(valueOperations).set(
+        startsWith("verification:"),
+        eq(userId.toString()),
+        eq(Duration.ofMillis(EMAIL_VERIFICATION_EXP_MS)));
+    verify(emailService).sendEmail(any(SendEmailDTO.class));
+  }
+
+  @Test
+  void resendVerification_throwsBadRequestWhenInvalidCredentialsOrAlreadyVerified() {
+    User verifiedUser = User.builder()
+        .id(UUID.randomUUID())
+        .email("verified@example.com")
+        .password("hashed-pass")
+        .isVerified(true)
+        .build();
+
+    when(authRepo.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+    assertThrows(
+        BadRequestException.class,
+        () -> authService.resendVerification(new ResendVerificationRequest("missing@example.com", "Str0ng!Pass")));
+
+    when(authRepo.findByEmail("verified@example.com")).thenReturn(Optional.of(verifiedUser));
+    when(passwordEncoder.matches("Wrong!Pass", "hashed-pass")).thenReturn(false);
+    assertThrows(
+        BadRequestException.class,
+        () -> authService.resendVerification(new ResendVerificationRequest("verified@example.com", "Wrong!Pass")));
+
+    when(passwordEncoder.matches("Str0ng!Pass", "hashed-pass")).thenReturn(true);
+    assertThrows(
+        BadRequestException.class,
+        () -> authService.resendVerification(new ResendVerificationRequest("verified@example.com", "Str0ng!Pass")));
+
+    verify(emailService, never()).sendEmail(any());
   }
 }

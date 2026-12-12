@@ -26,7 +26,9 @@ import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginR
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ResendVerificationRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.VerifyEmailRequest;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.GlobalExceptionHandler;
 
@@ -165,6 +167,42 @@ class AuthenticationControllerTest {
                 new ResetPasswordRequest("haris@example.com", "weak"))))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors.newPassword").exists());
+  }
+
+  @Test
+  void verifyEmail_returnsOkWhenValidAndBadRequestWhenBlank() throws Exception {
+    doNothing().when(authService).verifyEmail(any(VerifyEmailRequest.class));
+
+    mockMvc.perform(post("/api/auth/verify-email")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new VerifyEmailRequest("valid-token"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/auth/verify-email")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new VerifyEmailRequest(""))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.token").exists());
+  }
+
+  @Test
+  void resendVerification_returnsOkWhenValidAndBadRequestWhenInvalid() throws Exception {
+    doNothing().when(authService).resendVerification(any(ResendVerificationRequest.class));
+
+    mockMvc.perform(post("/api/auth/resend-verification")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new ResendVerificationRequest("haris@example.com", "Str0ng!Pass"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/auth/resend-verification")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new ResendVerificationRequest("invalid-email", ""))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.email").exists())
+        .andExpect(jsonPath("$.errors.password").exists());
   }
 }
 

@@ -36,7 +36,7 @@ public class AuthenticationController {
   public ResponseEntity<ApiResponse<Void>> register(@Valid @RequestBody RegisterRequest registerRequest) {
     authService.register(registerRequest);
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.success(HttpStatus.CREATED, "Register success."));
+        .body(ApiResponse.success(HttpStatus.CREATED, "Register success. Email verification has been sent."));
   }
 
   @PostMapping("/login")
@@ -76,14 +76,14 @@ public class AuthenticationController {
   @PostMapping("/verify-email")
   public ResponseEntity<ApiResponse<Void>> verifyEmail(
       @Valid @RequestBody VerifyEmailRequest verifyEmailRequest) {
-    // TODO: Implement email verification
+    authService.verifyEmail(verifyEmailRequest);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Email verified."));
   }
 
   @PostMapping("/resend-verification")
   public ResponseEntity<ApiResponse<Void>> resendVerification(
       @Valid @RequestBody ResendVerificationRequest resendVerificationRequest) {
-    // TODO: Implement resend verification email
+    authService.resendVerification(resendVerificationRequest);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Verification email sent."));
   }
 }

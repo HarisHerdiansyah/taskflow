@@ -18,6 +18,7 @@ public class UserPrincipal implements UserDetails {
   private final String username;
   private final String email;
   private final String password;
+  private final boolean isVerified;
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -40,5 +41,10 @@ public class UserPrincipal implements UserDetails {
 
   public String getEmail() {
     return email;
+  }
+
+  @Override
+  public boolean isEnabled() {
+    return isVerified;
   }
 }

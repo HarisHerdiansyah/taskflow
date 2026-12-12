@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,7 +24,8 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Global exception handler that normalizes all API error responses into {@link ApiResponse}.
+ * Global exception handler that normalizes all API error responses into
+ * {@link ApiResponse}.
  */
 @Slf4j
 @RestControllerAdvice
@@ -34,6 +36,13 @@ public class GlobalExceptionHandler {
       DataNotFoundException ex,
       HttpServletRequest request) {
     return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), null, request);
+  }
+
+  @ExceptionHandler(BadRequestException.class)
+  public ResponseEntity<ApiResponse<Void>> handleBadRequest(
+      BadRequestException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), null, request);
   }
 
   @ExceptionHandler(DuplicateResourceException.class)
@@ -73,8 +82,8 @@ public class GlobalExceptionHandler {
       ConstraintViolationException ex,
       HttpServletRequest request) {
     Map<String, String> violations = new LinkedHashMap<>();
-    ex.getConstraintViolations().forEach(violation ->
-        violations.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
+    ex.getConstraintViolations()
+        .forEach(violation -> violations.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
     return buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", violations, request);
   }
 
@@ -90,6 +99,17 @@ public class GlobalExceptionHandler {
         ? "Malformed JSON request"
         : ex.getMessage();
     return buildErrorResponse(HttpStatus.BAD_REQUEST, message, null, request);
+  }
+
+  @ExceptionHandler(DisabledException.class)
+  public ResponseEntity<ApiResponse<Void>> handleDisabled(
+      DisabledException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(
+        HttpStatus.FORBIDDEN,
+        "Please verify your email before logging in.",
+        null,
+        request);
   }
 
   @ExceptionHandler(AuthenticationException.class)
@@ -135,4 +155,3 @@ public class GlobalExceptionHandler {
         .body(ApiResponse.error(status, message, errors, request.getRequestURI()));
   }
 }
-

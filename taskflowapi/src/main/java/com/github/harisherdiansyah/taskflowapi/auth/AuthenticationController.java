@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ForgotPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
@@ -65,12 +66,19 @@ public class AuthenticationController {
         .body(ApiResponse.success(HttpStatus.OK, "Logout success."));
   }
 
+  @PostMapping("/forgot-password")
+  public ResponseEntity<ApiResponse<Void>> forgotPassword(
+      @Valid @RequestBody ForgotPasswordRequest forgotPasswordRequest) {
+    authService.forgotPassword(forgotPasswordRequest);
+    return ResponseEntity.ok(
+        ApiResponse.success(HttpStatus.OK, "If the email is registered, a password reset link has been sent."));
+  }
+
   @PostMapping("/reset-password")
   public ResponseEntity<ApiResponse<Void>> resetPassword(
       @Valid @RequestBody ResetPasswordRequest resetPasswordRequest) {
     authService.resetPassword(resetPasswordRequest);
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.success(HttpStatus.CREATED, "Reset password success."));
+    return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Reset password success."));
   }
 
   @PostMapping("/verify-email")

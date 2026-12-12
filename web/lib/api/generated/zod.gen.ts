@@ -23,7 +23,7 @@ export const zVerifyEmailRequest = z.object({
 });
 
 export const zResetPasswordRequest = z.object({
-    email: z.string().email().min(0).max(100),
+    token: z.string().min(1),
     newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
 });
 
@@ -57,6 +57,10 @@ export const zApiResponseLoginResponse = z.object({
 export const zLoginRequest = z.object({
     email: z.string().email().min(0).max(100),
     password: z.string().min(1)
+});
+
+export const zForgotPasswordRequest = z.object({
+    email: z.string().email().min(0).max(100)
 });
 
 export const zProjectAggregateResponse = z.object({
@@ -183,6 +187,13 @@ export const zLoginBody = zLoginRequest;
  * OK
  */
 export const zLoginResponse2 = zApiResponseLoginResponse;
+
+export const zForgotPasswordBody = zForgotPasswordRequest;
+
+/**
+ * OK
+ */
+export const zForgotPasswordResponse = zApiResponseVoid;
 
 export const zGetProjectInfoPath = z.object({
     codePrefix: z.string()

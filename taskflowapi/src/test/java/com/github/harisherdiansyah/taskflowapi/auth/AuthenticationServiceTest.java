@@ -35,13 +35,13 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ForgotPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResendVerificationRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.VerifyEmailRequest;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
-import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.service.EmailService;
@@ -250,8 +250,10 @@ class AuthenticationServiceTest {
   }
 
   @Test
-  void resetPassword_updatesExistingUserPassword() {
+  void forgotPassword_storesResetTokenAndSendsEmailWhenUserExists() {
+    UUID userId = UUID.randomUUID();
     User existingUser = User.builder()
+        .id(userId)
         .username("harisdev")
         .email("haris@example.com")
         .firstName("Haris")
@@ -260,22 +262,60 @@ class AuthenticationServiceTest {
         .build();
 
     when(authRepo.findByEmail("haris@example.com")).thenReturn(Optional.of(existingUser));
-    when(passwordEncoder.encode("NewStr0ng!Pass")).thenReturn("new-hash");
 
-    authService.resetPassword(new ResetPasswordRequest("haris@example.com", "NewStr0ng!Pass"));
+    authService.forgotPassword(new ForgotPasswordRequest("haris@example.com"));
 
-    assertEquals("new-hash", existingUser.getPassword());
-    verify(authRepo).save(eq(existingUser));
+    verify(valueOperations).set(
+        startsWith("password-reset:"),
+        eq(userId.toString()),
+        eq(Duration.ofMillis(EMAIL_VERIFICATION_EXP_MS)));
+    verify(emailService).sendEmail(any(SendEmailDTO.class));
   }
 
   @Test
-  void resetPassword_throwsDataNotFoundWhenEmailMissing() {
+  void forgotPassword_doesNothingWhenEmailMissing() {
     when(authRepo.findByEmail("missing@example.com")).thenReturn(Optional.empty());
 
+    authService.forgotPassword(new ForgotPasswordRequest("missing@example.com"));
+
+    verify(valueOperations, never()).set(anyString(), anyString(), any(Duration.class));
+    verify(emailService, never()).sendEmail(any());
+  }
+
+  @Test
+  void resetPassword_updatesExistingUserPasswordAndDeletesToken() {
+    UUID userId = UUID.randomUUID();
+    String token = UUID.randomUUID().toString();
+    String resetKey = "password-reset:" + token;
+    User existingUser = User.builder()
+        .id(userId)
+        .username("harisdev")
+        .email("haris@example.com")
+        .firstName("Haris")
+        .lastName("Herdiansyah")
+        .password("old-hash")
+        .build();
+
+    when(valueOperations.get(resetKey)).thenReturn(userId.toString());
+    when(authRepo.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(passwordEncoder.encode("NewStr0ng!Pass")).thenReturn("new-hash");
+
+    authService.resetPassword(new ResetPasswordRequest(token, "NewStr0ng!Pass"));
+
+    assertEquals("new-hash", existingUser.getPassword());
+    verify(authRepo).save(eq(existingUser));
+    verify(redisTemplate).delete(resetKey);
+  }
+
+  @Test
+  void resetPassword_throwsBadRequestWhenTokenMissingOrExpired() {
+    when(valueOperations.get("password-reset:expired-token")).thenReturn(null);
+
     assertThrows(
-        DataNotFoundException.class,
-        () -> authService.resetPassword(new ResetPasswordRequest("missing@example.com", "NewStr0ng!Pass")));
+        BadRequestException.class,
+        () -> authService.resetPassword(new ResetPasswordRequest("expired-token", "NewStr0ng!Pass")));
     verify(authRepo, never()).save(any());
+    verify(redisTemplate, never()).delete(anyString());
   }
 
   @Test

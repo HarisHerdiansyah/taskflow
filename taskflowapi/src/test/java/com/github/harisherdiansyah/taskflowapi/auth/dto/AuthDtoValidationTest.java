@@ -55,10 +55,17 @@ class AuthDtoValidationTest {
   }
 
   @Test
+  void forgotPasswordRequest_validatesEmail() {
+    assertTrue(validator.validate(new ForgotPasswordRequest("haris@example.com")).isEmpty());
+    assertFalse(validator.validate(new ForgotPasswordRequest("bad-email")).isEmpty());
+    assertFalse(validator.validate(new ForgotPasswordRequest("")).isEmpty());
+  }
+
+  @Test
   void resetPasswordRequest_appliesSamePasswordComplexityAsRegister() {
-    assertTrue(validator.validate(new ResetPasswordRequest("haris@example.com", "Str0ng!Pass")).isEmpty());
-    assertFalse(validator.validate(new ResetPasswordRequest("haris@example.com", "weakpass")).isEmpty());
-    assertFalse(validator.validate(new ResetPasswordRequest("bad-email", "Str0ng!Pass")).isEmpty());
+    assertTrue(validator.validate(new ResetPasswordRequest("reset-token", "Str0ng!Pass")).isEmpty());
+    assertFalse(validator.validate(new ResetPasswordRequest("reset-token", "weakpass")).isEmpty());
+    assertFalse(validator.validate(new ResetPasswordRequest("", "Str0ng!Pass")).isEmpty());
   }
 }
 

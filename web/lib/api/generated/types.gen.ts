@@ -27,7 +27,7 @@ export type VerifyEmailRequest = {
 };
 
 export type ResetPasswordRequest = {
-    email: string;
+    token: string;
     newPassword: string;
 };
 
@@ -63,6 +63,10 @@ export type LoginResponse = {
 export type LoginRequest = {
     email: string;
     password: string;
+};
+
+export type ForgotPasswordRequest = {
+    email: string;
 };
 
 export type ApiResponseListProjectAggregateResponse = {
@@ -268,6 +272,22 @@ export type LoginResponses = {
 };
 
 export type LoginResponse2 = LoginResponses[keyof LoginResponses];
+
+export type ForgotPasswordData = {
+    body: ForgotPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/forgot-password';
+};
+
+export type ForgotPasswordResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ForgotPasswordResponse = ForgotPasswordResponses[keyof ForgotPasswordResponses];
 
 export type GetProjectInfoData = {
     body?: never;

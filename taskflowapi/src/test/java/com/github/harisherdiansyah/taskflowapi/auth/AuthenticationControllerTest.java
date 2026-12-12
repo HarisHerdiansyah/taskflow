@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ForgotPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
@@ -151,20 +152,37 @@ class AuthenticationControllerTest {
   }
 
   @Test
-  void resetPassword_returnsCreatedWhenValidAndBadRequestWhenWeakPassword() throws Exception {
+  void forgotPassword_returnsOkWhenValidAndBadRequestWhenInvalidEmail() throws Exception {
+    doNothing().when(authService).forgotPassword(any(ForgotPasswordRequest.class));
+
+    mockMvc.perform(post("/api/auth/forgot-password")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new ForgotPasswordRequest("haris@example.com"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/auth/forgot-password")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new ForgotPasswordRequest("bad-email"))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.email").exists());
+  }
+
+  @Test
+  void resetPassword_returnsOkWhenValidAndBadRequestWhenWeakPassword() throws Exception {
     doNothing().when(authService).resetPassword(any(ResetPasswordRequest.class));
 
     mockMvc.perform(post("/api/auth/reset-password")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(
-                new ResetPasswordRequest("haris@example.com", "NewStr0ng!Pass"))))
-        .andExpect(status().isCreated())
+                new ResetPasswordRequest("reset-token", "NewStr0ng!Pass"))))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true));
 
     mockMvc.perform(post("/api/auth/reset-password")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(
-                new ResetPasswordRequest("haris@example.com", "weak"))))
+                new ResetPasswordRequest("reset-token", "weak"))))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors.newPassword").exists());
   }

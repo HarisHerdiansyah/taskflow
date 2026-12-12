@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ForgotPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
@@ -38,6 +39,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthenticationService {
   public static final String REFRESH_TOKEN_COOKIE_NAME = "refresh_token";
+  private static final String VERIFICATION_KEY_PREFIX = "verification";
+  private static final String PASSWORD_RESET_KEY_PREFIX = "password-reset";
 
   @Value("${app.jwt.refresh-token-expiration-ms}")
   private long refreshTokenExpirationMs;
@@ -83,38 +86,70 @@ public class AuthenticationService {
         .build();
     authRepo.saveAndFlush(user);
 
-    return storeVerificationToken(user.getId());
+    return storeUserToken(VERIFICATION_KEY_PREFIX, user.getId());
   }
 
-  private String storeVerificationToken(UUID userId) {
+  private String storeUserToken(String keyPrefix, UUID userId) {
     String token = UUID.randomUUID().toString();
-    String verificationKey = String.format("verification:%s", token);
-    Duration verificationTtl = Duration.ofMillis(emailVerificationExpirationMs);
-    redisTemplate.opsForValue().set(verificationKey, userId.toString(), verificationTtl);
+    String redisKey = buildTokenKey(keyPrefix, token);
+    Duration tokenTtl = Duration.ofMillis(emailVerificationExpirationMs);
+    redisTemplate.opsForValue().set(redisKey, userId.toString(), tokenTtl);
     return token;
+  }
+
+  private String buildTokenKey(String keyPrefix, String token) {
+    return String.format("%s:%s", keyPrefix, token);
+  }
+
+  private User findUserByTokenKey(String redisKey, String invalidTokenMessage) {
+    String userIdValue = redisTemplate.opsForValue().get(redisKey);
+
+    if (!StringUtils.hasText(userIdValue)) {
+      throw new BadRequestException(invalidTokenMessage);
+    }
+
+    UUID userId = UUID.fromString(userIdValue);
+    return authRepo.findById(userId)
+        .orElseThrow(() -> new DataNotFoundException("User not found."));
   }
 
   private void sendVerificationEmail(String email, String token) {
     String verificationLink = String.format("%s/verify-email?token=%s", frontendOrigin, token);
-    SendEmailDTO sendEmailDTO = new SendEmailDTO(
-        email,
-        "Email Verification",
-        buildHtmlContent(verificationLink));
-    emailService.sendEmail(sendEmailDTO);
+    String htmlContent = buildEmailHtml(
+        "Verify your Taskflow account",
+        "Thanks for registering! Click the button below to verify your email address.",
+        "Verify Email",
+        verificationLink);
+    emailService.sendEmail(new SendEmailDTO(email, "Email Verification", htmlContent));
   }
 
-  private String buildHtmlContent(String verificationLink) {
+  private void sendPasswordResetEmail(String email, String token) {
+    String resetLink = String.format("%s/forgot-password?token=%s", frontendOrigin, token);
+    String htmlContent = buildEmailHtml(
+        "Reset your Taskflow password",
+        "We received a request to reset your password. Click the button below to choose a new password.",
+        "Reset Password",
+        resetLink);
+    emailService.sendEmail(new SendEmailDTO(email, "Reset Password", htmlContent));
+  }
+
+  private String buildEmailHtml(
+      String title,
+      String bodyText,
+      String buttonText,
+      String actionLink) {
+    long expirationMinutes = Math.max(1, Duration.ofMillis(emailVerificationExpirationMs).toMinutes());
     return """
         <!DOCTYPE html>
         <html lang="en">
         <body style="margin:0;padding:24px;font-family:Arial,sans-serif;background-color:#f8fafc;color:#0f172a;">
           <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;">
-            <h2 style="margin:0 0 12px;font-size:20px;">Verify your Taskflow account</h2>
+            <h2 style="margin:0 0 12px;font-size:20px;">%s</h2>
             <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#475569;">
-              Thanks for registering! Click the button below to verify your email address. This link will expire in 15 minutes.
+              %s This link will expire in %d minutes.
             </p>
             <a href="%s" style="display:inline-block;padding:10px 18px;background-color:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">
-              Verify Email
+              %s
             </a>
             <p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:#64748b;word-break:break-all;">
               Or copy this link into your browser:<br />
@@ -124,7 +159,7 @@ public class AuthenticationService {
         </body>
         </html>
         """
-        .formatted(verificationLink, verificationLink, verificationLink);
+        .formatted(title, bodyText, expirationMinutes, actionLink, buttonText, actionLink, actionLink);
   }
 
   public void register(RegisterRequest registerRequest) {
@@ -190,15 +225,24 @@ public class AuthenticationService {
     return buildRefreshTokenCookie("", Duration.ZERO);
   }
 
+  public void forgotPassword(ForgotPasswordRequest forgotPasswordRequest) {
+    authRepo.findByEmail(forgotPasswordRequest.email()).ifPresent(user -> {
+      String token = storeUserToken(PASSWORD_RESET_KEY_PREFIX, user.getId());
+      sendPasswordResetEmail(user.getEmail(), token);
+    });
+  }
+
+  @Transactional
   public void resetPassword(ResetPasswordRequest resetPasswordRequest) {
-    String email = resetPasswordRequest.email();
-    User user = authRepo.findByEmail(email)
-        .orElseThrow(() -> new DataNotFoundException(String.format("%s doesn't exist.", email)));
+    String resetKey = buildTokenKey(PASSWORD_RESET_KEY_PREFIX, resetPasswordRequest.token());
+    User user = findUserByTokenKey(resetKey, "Reset token is invalid or has expired.");
 
     String plainPassword = resetPasswordRequest.newPassword();
     String hashedPassword = passwordEncoder.encode(plainPassword);
     user.setPassword(hashedPassword);
     authRepo.save(user);
+
+    redisTemplate.delete(resetKey);
   }
 
   private LoginResult createSession(UserPrincipal userPrincipal) {
@@ -225,17 +269,8 @@ public class AuthenticationService {
 
   @Transactional
   public void verifyEmail(VerifyEmailRequest verifyEmailRequest) {
-    String token = verifyEmailRequest.token();
-    String verificationKey = String.format("verification:%s", token);
-    String userIdValue = redisTemplate.opsForValue().get(verificationKey);
-
-    if (!StringUtils.hasText(userIdValue)) {
-      throw new BadRequestException("Token is already invalid.");
-    }
-
-    UUID userId = UUID.fromString(userIdValue);
-    User user = authRepo.findById(userId)
-        .orElseThrow(() -> new DataNotFoundException("User not found."));
+    String verificationKey = buildTokenKey(VERIFICATION_KEY_PREFIX, verifyEmailRequest.token());
+    User user = findUserByTokenKey(verificationKey, "Token is already invalid.");
 
     if (!user.isVerified()) {
       user.setVerified(true);
@@ -259,7 +294,7 @@ public class AuthenticationService {
       throw new BadRequestException("Email is already verified.");
     }
 
-    String token = storeVerificationToken(user.getId());
+    String token = storeUserToken(VERIFICATION_KEY_PREFIX, user.getId());
     sendVerificationEmail(email, token);
   }
 }

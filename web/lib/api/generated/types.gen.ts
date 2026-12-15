@@ -83,6 +83,8 @@ export type ApiResponseListProjectAggregateResponse = {
 
 export type ProjectAggregateResponse = {
     projectName: string;
+    codePrefix: string;
+    description: string;
     projectStatus: 'on_hold' | 'on_going' | 'teminated' | 'done';
     totalTicket?: number;
     totalMember?: number;

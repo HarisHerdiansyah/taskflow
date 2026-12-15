@@ -137,13 +137,15 @@ class ProjectServiceTest {
   void getProjectList_returnsAggregatedProjectsForUser() {
     UUID userId = UUID.randomUUID();
     List<ProjectAggregateResponse> expected = List.of(
-        new ProjectAggregateResponse("Taskflow Core", ProjectStatus.on_going, 5L, 3L));
+        new ProjectAggregateResponse("Taskflow Core", "TFC", "Core backend", ProjectStatus.on_going, 5L, 3L));
     when(projectRepo.findProjectListAgg(userId)).thenReturn(expected);
 
     List<ProjectAggregateResponse> result = projectService.getProjectList(userId);
 
     assertEquals(1, result.size());
     assertEquals("Taskflow Core", result.get(0).projectName());
+    assertEquals("TFC", result.get(0).codePrefix());
+    assertEquals("Core backend", result.get(0).description());
     assertEquals(5L, result.get(0).totalTicket());
     assertEquals(3L, result.get(0).totalMember());
   }

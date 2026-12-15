@@ -31,6 +31,10 @@ import {
 import DeleteProjectDialog from "./DeleteProjectDialog";
 import { PROJECT_STATUSES } from "@/lib/ticket-status";
 import { CURRENT_PROJECT_KEY, CURRENT_ROLE } from "@/lib/mock-session";
+import type { ProjectAggregateResponse } from "@/lib/api/generated";
+import { useMemo } from "react";
+
+type ProjectStatus = ProjectAggregateResponse["projectStatus"];
 
 const projectFormSchema = z.object({
   name: z
@@ -45,6 +49,10 @@ const projectFormSchema = z.object({
 type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
 export default function ProjectDetailForm() {
+  const projectStatusList = useMemo(() => {
+    const list: ProjectStatus[] = ["on_going", "on_hold", "done", "teminated"];
+  }, []);
+
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
@@ -111,11 +119,7 @@ export default function ProjectDetailForm() {
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
-                        <SelectItem value="ACTIVE">Active</SelectItem>
-                        <SelectItem value="ON_HOLD">On Hold</SelectItem>
-                        <SelectItem value="COMPLETED">Completed</SelectItem>
-                      </SelectContent>
+                      <SelectContent>[projectStatusList.map()]</SelectContent>
                     </Select>
                     <FormMessage />
                   </FormItem>
@@ -123,7 +127,7 @@ export default function ProjectDetailForm() {
               />
             </div>
           </CardContent>
-          <CardFooter className="flex justify-between space-x-2">
+          <CardFooter className="flex justify-between space-x-2 mt-10">
             {isMaintainer ? (
               <DeleteProjectDialog projectKey={CURRENT_PROJECT_KEY} />
             ) : (

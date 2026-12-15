@@ -39,6 +39,8 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
   @Query("""
       SELECT new com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse(
           p.name,
+          p.codePrefix,
+          p.description,
           p.status,
           COUNT(DISTINCT t.id),
           (
@@ -52,7 +54,7 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
         ON t.project = p
         AND (pm.role IN :privilegedRoles OR t.isVisibleToMember = true)
       WHERE pm.user.id = :userId
-      GROUP BY p.id, p.name, p.status
+      GROUP BY p.id, p.name, p.codePrefix, p.description, p.status
       """)
   List<ProjectAggregateResponse> findProjectListAgg(
       @Param("userId") UUID userId,

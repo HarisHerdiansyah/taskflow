@@ -127,12 +127,14 @@ class ProjectControllerTest {
   @Test
   void getProjectList_returnsAggregatedProjectsForAuthenticatedUser() throws Exception {
     when(projectService.getProjectList(userId)).thenReturn(List.of(
-        new ProjectAggregateResponse("Taskflow Core", ProjectStatus.on_going, 4L, 2L)));
+        new ProjectAggregateResponse("Taskflow Core", "TFC", "Core backend", ProjectStatus.on_going, 4L, 2L)));
 
     mockMvc.perform(get("/api/projects"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true))
         .andExpect(jsonPath("$.data[0].projectName").value("Taskflow Core"))
+        .andExpect(jsonPath("$.data[0].codePrefix").value("TFC"))
+        .andExpect(jsonPath("$.data[0].description").value("Core backend"))
         .andExpect(jsonPath("$.data[0].projectStatus").value("on_going"))
         .andExpect(jsonPath("$.data[0].totalTicket").value(4))
         .andExpect(jsonPath("$.data[0].totalMember").value(2));

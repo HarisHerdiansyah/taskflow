@@ -1,49 +1,69 @@
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Ticket, Users } from "lucide-react";
+import type { ProjectAggregateResponse } from "@/lib/api/generated";
+
+type ProjectStatus = ProjectAggregateResponse["projectStatus"];
 
 interface ProjectCardProps {
-  id: string;
+  codePrefix: string;
   title: string;
   description: string;
   totalTickets: number;
   totalMembers: number;
-  status?: "active" | "completed" | "on-hold";
+  status: ProjectStatus;
 }
 
+const STATUS_CONFIG: Record<
+  ProjectStatus,
+  { label: string; className: string }
+> = {
+  on_going: {
+    label: "On Going",
+    className:
+      "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300",
+  },
+  on_hold: {
+    label: "On Hold",
+    className:
+      "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300",
+  },
+  done: {
+    label: "Done",
+    className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
+  },
+  teminated: {
+    label: "Terminated",
+    className: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300",
+  },
+};
+
 export default function ProjectCard({
-  id,
+  codePrefix,
   title,
+  description,
   totalTickets,
   totalMembers,
-  status = "active",
+  status,
 }: ProjectCardProps) {
-  const statusColors = {
-    active: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300",
-    completed: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
-    "on-hold":
-      "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300",
-  };
+  const statusInfo = STATUS_CONFIG[status];
 
   return (
     <Card className="overflow-hidden transition-all hover:shadow-md">
-      <Link href={`/projects/${id}`}>
+      <Link href={`/projects/${codePrefix}`}>
         <CardHeader className="pb-2">
           <div className="flex items-start justify-between">
             <h3 className="font-semibold text-lg line-clamp-1">{title}</h3>
-            {status && (
-              <Badge variant="outline" className={statusColors[status]}>
-                {status.charAt(0).toUpperCase() + status.slice(1)}
-              </Badge>
-            )}
+            <Badge variant="outline" className={statusInfo.className}>
+              {statusInfo.label}
+            </Badge>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground line-clamp-2">
+            {description}
+          </p>
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-1">
               <Ticket className="h-4 w-4" />

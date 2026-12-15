@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -28,40 +27,60 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { zNewProjectRequest } from "@/lib/api/generated/zod.gen";
+import { apiClient } from "@/lib/api/client";
+import { createProject } from "@/lib/api/generated";
+import { handleApiFormError } from "@/lib/api/errors";
 
-const projectFormSchema = z.object({
-  name: z.string().min(3, { message: "Project name must be at least 3 characters" }),
-  key: z
+const projectFormSchema = zNewProjectRequest.extend({
+  name: z
     .string()
-    .regex(/^[A-Z]{2,5}$/, { message: "Key must be 2-5 uppercase letters" }),
-  description: z.string().optional(),
+    .trim()
+    .min(1, { message: "Project name is required" })
+    .max(255),
+  codePrefix: z
+    .string()
+    .trim()
+    .min(1, { message: "Project ticket prefix is required" })
+    .max(20),
+  description: z.string().trim().min(1, { message: "Description is required" }),
 });
 
 type ProjectFormValues = z.infer<typeof projectFormSchema>;
 
-export default function ProjectDialog() {
-  const router = useRouter();
+interface ProjectDialogProps {
+  onSuccess?: () => void | Promise<void>;
+}
+
+export default function ProjectDialog({ onSuccess }: ProjectDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
-    defaultValues: { name: "", key: "", description: "" },
+    defaultValues: { name: "", codePrefix: "", description: "" },
   });
 
   async function onSubmit(data: ProjectFormValues) {
     setIsSubmitting(true);
+
     try {
-      // TODO: Call API. Creator automatically becomes MAINTAINER (FR-07).
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      console.log("Project created:", data);
-      toast("Project Created");
-      setOpen(false);
+      const { error } = await createProject({
+        client: apiClient,
+        body: data,
+      });
+
+      if (error) {
+        handleApiFormError(error, data, form.setError, "Create project failed");
+        return;
+      }
+
+      toast.success("Project created!");
+      await onSuccess?.();
       form.reset();
-      router.push("/projects/new-project");
-    } catch (error) {
-      console.error("Failed to create project:", error);
-      toast.error("Failed to create project. Please try again.");
+      setOpen(false);
+    } catch {
+      toast.error("Unable to reach the server. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -79,11 +98,14 @@ export default function ProjectDialog() {
         <DialogHeader>
           <DialogTitle>Create New Project</DialogTitle>
           <DialogDescription>
-            You will automatically become the MAINTAINER of this project.
+            You will automatically become the administrator of this project.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-6 py-4"
+          >
             <FormField
               control={form.control}
               name="name"
@@ -99,16 +121,18 @@ export default function ProjectDialog() {
             />
             <FormField
               control={form.control}
-              name="key"
+              name="codePrefix"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Project Key</FormLabel>
+                  <FormLabel>Project Ticket Prefix</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="MEP"
                       maxLength={5}
                       {...field}
-                      onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                      onChange={(e) =>
+                        field.onChange(e.target.value.toUpperCase())
+                      }
                     />
                   </FormControl>
                   <FormDescription>
@@ -136,7 +160,11 @@ export default function ProjectDialog() {
               )}
             />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>

@@ -65,6 +65,8 @@ export const zForgotPasswordRequest = z.object({
 
 export const zProjectAggregateResponse = z.object({
     projectName: z.string(),
+    codePrefix: z.string(),
+    description: z.string(),
     projectStatus: z.enum([
         'on_hold',
         'on_going',

@@ -136,6 +136,8 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].projectName").value("Taskflow Integration"))
+        .andExpect(jsonPath("$.data[0].codePrefix").value("TFINT"))
+        .andExpect(jsonPath("$.data[0].description").value("End-to-end project integration test"))
         .andExpect(jsonPath("$.data[0].projectStatus").value("on_going"))
         .andExpect(jsonPath("$.data[0].totalTicket").value(0))
         .andExpect(jsonPath("$.data[0].totalMember").value(1));

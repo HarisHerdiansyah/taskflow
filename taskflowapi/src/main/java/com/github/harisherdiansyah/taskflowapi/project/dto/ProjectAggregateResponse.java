@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 
 public record ProjectAggregateResponse(
     @NotNull String projectName,
+    @NotNull String codePrefix,
+    @NotNull String description,
     @NotNull ProjectStatus projectStatus,
     long totalTicket,
     long totalMember) {

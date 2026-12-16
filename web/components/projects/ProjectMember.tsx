@@ -1,12 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-} from "@/components/ui/card";
+import { useEffect, useState } from "react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -18,43 +13,80 @@ import {
 } from "@/components/ui/table";
 import AddMemberDialog from "./AddMemberDialog";
 import DeleteMemberDialog from "./DeleteMemberDialog";
-import TransferMaintainerDialog from "./TransferMaintainerDialog";
+// import TransferMaintainerDialog from "./TransferMaintainerDialog";
 import LeaveProjectDialog from "./LeaveProjectDialog";
-import { CURRENT_ROLE } from "@/lib/mock-session";
-import type { ProjectRole } from "@/lib/ticket-status";
+import { apiClient, getCurrentUser } from "@/lib/api/client";
+import {
+  ApiResponseVoid,
+  getProjectMembers,
+  ProjectMemberResponse,
+} from "@/lib/api/generated";
+import { toast } from "sonner";
+import { format } from "date-fns";
 
-type Member = {
-  id: string;
-  name: string;
-  email: string;
-  role: ProjectRole;
-  joinedAt: string;
+interface ProjectMemberProps {
+  codePrefix: string;
+}
+
+type ProjectRole = ProjectMemberResponse["role"];
+
+const ROLE_BADGE_CONFIG: Record<
+  ProjectRole,
+  { label: string; className: string }
+> = {
+  admin: {
+    label: "Admin",
+    className:
+      "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300",
+  },
+  maintainer: {
+    label: "Maintainer",
+    className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
+  },
+  member: {
+    label: "Member",
+    className:
+      "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300",
+  },
 };
 
-// TODO: Replace with real API data. Id "1" represents current active user.
-const CURRENT_USER_ID = "1";
-const INITIAL_MEMBERS: Member[] = [
-  { id: "1", name: "John Doe", email: "john.doe@example.com", role: CURRENT_ROLE, joinedAt: "2026-10-01" },
-  { id: "2", name: "Jane Smith", email: "jane.smith@example.com", role: "MEMBER", joinedAt: "2026-10-03" },
-  { id: "3", name: "Alex Johnson", email: "alex.johnson@example.com", role: "MEMBER", joinedAt: "2026-10-05" },
-];
+export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
+  const [members, setMembers] = useState<ProjectMemberResponse[]>([]);
+  const currentUser = getCurrentUser();
+  const me = members.find((m) => m.email === currentUser?.email);
+  const isMaintainer = me?.role === "admin" || me?.role === "maintainer";
 
-export default function ProjectMember() {
-  const [members, setMembers] = useState(INITIAL_MEMBERS);
-  const me = members.find((m) => m.id === CURRENT_USER_ID)!;
-  const isMaintainer = me.role === "MAINTAINER";
-  const others = members.filter((m) => m.role === "MEMBER" && m.id !== me.id);
+  useEffect(() => {
+    let active = true;
 
-  const transfer = (newId: string) =>
-    setMembers((list) =>
-      list.map((m) =>
-        m.id === newId
-          ? { ...m, role: "MAINTAINER" }
-          : m.id === me.id
-          ? { ...m, role: "MEMBER" }
-          : m
-      )
-    );
+    async function fetchProjectMember() {
+      try {
+        const { data, error } = await getProjectMembers({
+          client: apiClient,
+          path: { codePrefix },
+        });
+
+        if (!active) return;
+        if (error) {
+          const apiError = error as Partial<ApiResponseVoid> | undefined;
+          toast.error(apiError?.message ?? "Failed to fetch project members.");
+          return;
+        }
+
+        if (data?.data) {
+          setMembers(data.data);
+        }
+      } catch {
+        toast.error("Unable to reach server. Please try again.");
+      }
+    }
+
+    void fetchProjectMember();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <Card>
@@ -62,19 +94,16 @@ export default function ProjectMember() {
         <div className="flex flex-wrap justify-between items-center gap-2">
           <CardTitle>Team Members</CardTitle>
           <div className="flex flex-wrap gap-2">
-            {isMaintainer && (
-              <TransferMaintainerDialog members={others} onTransferred={transfer} />
-            )}
-            <LeaveProjectDialog role={me.role} />
+            {/* {isMaintainer && (
+              <TransferMaintainerDialog
+                members={others}
+                onTransferred={transfer}
+              />
+            )} */}
+            <LeaveProjectDialog role={me?.role as ProjectRole} />
             {isMaintainer && <AddMemberDialog />}
           </div>
         </div>
-        {isMaintainer && (
-          <p className="text-sm text-muted-foreground">
-            The MAINTAINER cannot leave directly. Please transfer the role first,
-            or delete the project if you are the sole member.
-          </p>
-        )}
       </CardHeader>
       <CardContent>
         <Table className="table-fixed">
@@ -89,21 +118,25 @@ export default function ProjectMember() {
           </TableHeader>
           <TableBody>
             {members.map((m) => (
-              <TableRow key={m.id}>
+              <TableRow key={m.email}>
                 <TableCell>
-                  {m.name}
-                  {m.id === me.id && " (you)"}
+                  {m.userName} {me?.userName === m.userName && "(You)"}
                 </TableCell>
                 <TableCell>{m.email}</TableCell>
                 <TableCell>
-                  <Badge variant={m.role === "MAINTAINER" ? "default" : "secondary"}>
-                    {m.role}
+                  <Badge
+                    variant="outline"
+                    className={ROLE_BADGE_CONFIG[m.role].className}
+                  >
+                    {ROLE_BADGE_CONFIG[m.role].label}
                   </Badge>
                 </TableCell>
-                <TableCell>{m.joinedAt}</TableCell>
+                <TableCell>
+                  {format(new Date(m.joinedAt), "dd MMM yyyy, HH:mm")}
+                </TableCell>
                 {isMaintainer && (
                   <TableCell>
-                    {m.role === "MEMBER" && <DeleteMemberDialog />}
+                    {m.role === "member" && <DeleteMemberDialog />}
                   </TableCell>
                 )}
               </TableRow>

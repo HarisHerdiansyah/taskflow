@@ -23,8 +23,53 @@ const clonedRequests = new WeakMap<Request, Request>();
 let accessToken = "";
 let refreshPromise: Promise<string | null> | null = null;
 
-export function getAccessToken(): string {
-  return accessToken;
+export interface CurrentUser {
+  userId: string;
+  username: string;
+  email: string;
+}
+
+/**
+ * Decodes the current user identity from the in-memory JWT access token
+ * without exposing the raw token string to UI components.
+ */
+export function getCurrentUser(): CurrentUser | null {
+  if (!accessToken) {
+    return null;
+  }
+
+  try {
+    const payloadSegment = accessToken.split(".")[1];
+    if (!payloadSegment) {
+      return null;
+    }
+
+    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const bytes = Uint8Array.from(atob(padded), (ch) => ch.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const payload = JSON.parse(json) as {
+      userId?: unknown;
+      sub?: unknown;
+      email?: unknown;
+    };
+
+    if (
+      typeof payload.userId !== "string" ||
+      typeof payload.sub !== "string" ||
+      typeof payload.email !== "string"
+    ) {
+      return null;
+    }
+
+    return {
+      userId: payload.userId,
+      username: payload.sub,
+      email: payload.email,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function clearAccessToken(): void {

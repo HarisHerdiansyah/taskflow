@@ -1,7 +1,13 @@
 import { ProjectDetailForm, ProjectMember } from "@/components/projects";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export default function ProjectDetail() {
+export default async function ProjectDetail({
+  params,
+}: {
+  params: Promise<{ projectId: string }>;
+}) {
+  const codePrefix = (await params).projectId;
+
   return (
     <div className="px-4 md:px-6 lg:px-12 py-6">
       <h1 className="text-3xl font-semibold">Project Detail</h1>
@@ -11,10 +17,10 @@ export default function ProjectDetail() {
           <TabsTrigger value="member">Member</TabsTrigger>
         </TabsList>
         <TabsContent value="information">
-          <ProjectDetailForm />
+          <ProjectDetailForm codePrefix={codePrefix} />
         </TabsContent>
         <TabsContent value="member">
-          <ProjectMember />
+          <ProjectMember codePrefix={codePrefix} />
         </TabsContent>
       </Tabs>
     </div>

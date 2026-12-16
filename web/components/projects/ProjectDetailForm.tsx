@@ -1,16 +1,10 @@
 "use client";
 
+import { useEffect, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -28,40 +22,72 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import DeleteProjectDialog from "./DeleteProjectDialog";
-import { PROJECT_STATUSES } from "@/lib/ticket-status";
-import { CURRENT_PROJECT_KEY, CURRENT_ROLE } from "@/lib/mock-session";
-import type { ProjectAggregateResponse } from "@/lib/api/generated";
-import { useMemo } from "react";
+import type {
+  ApiResponseVoid,
+  ProjectAggregateResponse,
+} from "@/lib/api/generated";
+import { zProjectInfoResponse } from "@/lib/api/generated/zod.gen";
+import { apiClient } from "@/lib/api/client";
+import { getProjectInfo } from "@/lib/api/generated";
+import { toast } from "sonner";
 
 type ProjectStatus = ProjectAggregateResponse["projectStatus"];
+type ProjectFormValues = z.infer<typeof zProjectInfoResponse>;
 
-const projectFormSchema = z.object({
-  name: z
-    .string()
-    .min(3, { message: "Project name must be at least 3 characters" }),
-  description: z
-    .string()
-    .min(10, { message: "Description must be at least 10 characters" }),
-  status: z.enum(PROJECT_STATUSES),
-});
+interface ProjectDetailFormProps {
+  codePrefix: string;
+}
 
-type ProjectFormValues = z.infer<typeof projectFormSchema>;
-
-export default function ProjectDetailForm() {
+export default function ProjectDetailForm({
+  codePrefix,
+}: ProjectDetailFormProps) {
   const projectStatusList = useMemo(() => {
-    const list: ProjectStatus[] = ["on_going", "on_hold", "done", "teminated"];
+    const list: ProjectStatus[] = ["on_going", "on_hold", "done", "terminated"];
+    return list;
   }, []);
 
   const form = useForm<ProjectFormValues>({
-    resolver: zodResolver(projectFormSchema),
+    resolver: zodResolver(zProjectInfoResponse),
     defaultValues: {
       name: "",
       description: "",
-      status: "ACTIVE",
+      status: "on_going",
     },
   });
-  const isMaintainer = CURRENT_ROLE === "MAINTAINER";
+
+  useEffect(() => {
+    let active = true;
+
+    async function fetchProjectInfo() {
+      try {
+        const { data, error } = await getProjectInfo({
+          client: apiClient,
+          path: { codePrefix },
+        });
+
+        if (!active) return;
+        if (error) {
+          const apiError = error as Partial<ApiResponseVoid> | undefined;
+          toast.error(apiError?.message ?? "Failed to fetch project info.");
+          return;
+        }
+
+        if (data?.data) {
+          form.reset(data.data);
+        }
+      } catch {
+        if (active) {
+          toast.error("Unable to reach server. Please try again.");
+        }
+      }
+    }
+
+    void fetchProjectInfo();
+
+    return () => {
+      active = false;
+    };
+  }, [codePrefix, form]);
 
   return (
     <Card>
@@ -110,16 +136,19 @@ export default function ProjectDetailForm() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Status</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="capitalize">
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>[projectStatusList.map()]</SelectContent>
+                      <SelectContent className="capitlatize">
+                        {projectStatusList.map((e) => (
+                          <SelectItem value={e} key={e} className="capitalize">
+                            {e.replace("_", " ")}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                     <FormMessage />
                   </FormItem>
@@ -127,7 +156,8 @@ export default function ProjectDetailForm() {
               />
             </div>
           </CardContent>
-          <CardFooter className="flex justify-between space-x-2 mt-10">
+          {/* PR nanti buat dapetin user role di sebuah proyek */}
+          {/* <CardFooter className="flex justify-between space-x-2 mt-10">
             {isMaintainer ? (
               <DeleteProjectDialog projectKey={CURRENT_PROJECT_KEY} />
             ) : (
@@ -147,7 +177,7 @@ export default function ProjectDetailForm() {
                 Save Changes
               </Button>
             </div>
-          </CardFooter>
+          </CardFooter> */}
         </form>
       </Form>
     </Card>

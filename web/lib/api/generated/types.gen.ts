@@ -85,7 +85,7 @@ export type ProjectAggregateResponse = {
     projectName: string;
     codePrefix: string;
     description: string;
-    projectStatus: 'on_hold' | 'on_going' | 'teminated' | 'done';
+    projectStatus: 'on_hold' | 'on_going' | 'terminated' | 'done';
     totalTicket?: number;
     totalMember?: number;
 };
@@ -105,7 +105,7 @@ export type ApiResponseProjectInfoResponse = {
 export type ProjectInfoResponse = {
     name: string;
     description: string;
-    status: 'on_hold' | 'on_going' | 'teminated' | 'done';
+    status: 'on_hold' | 'on_going' | 'terminated' | 'done';
 };
 
 export type ApiResponseListProjectMemberResponse = {

@@ -70,7 +70,7 @@ export const zProjectAggregateResponse = z.object({
     projectStatus: z.enum([
         'on_hold',
         'on_going',
-        'teminated',
+        'terminated',
         'done'
     ]),
     totalTicket: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional(),
@@ -93,7 +93,7 @@ export const zProjectInfoResponse = z.object({
     status: z.enum([
         'on_hold',
         'on_going',
-        'teminated',
+        'terminated',
         'done'
     ])
 });

@@ -1,0 +1,1 @@
+alter type project_status rename value 'teminated' to 'terminated';

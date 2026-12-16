@@ -33,7 +33,7 @@ const STATUS_CONFIG: Record<
     label: "Done",
     className: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300",
   },
-  teminated: {
+  terminated: {
     label: "Terminated",
     className: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300",
   },

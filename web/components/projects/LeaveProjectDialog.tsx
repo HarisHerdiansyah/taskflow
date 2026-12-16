@@ -14,12 +14,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { LogOut } from "lucide-react";
-import type { ProjectRole } from "@/lib/ticket-status";
+import type { ProjectMemberResponse } from "@/lib/api/generated";
+
+type ProjectRole = ProjectMemberResponse["role"];
 
 export default function LeaveProjectDialog({ role }: { role: ProjectRole }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const isMaintainer = role === "MAINTAINER";
+  const isMaintainer = role === "admin" || role === "maintainer";
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

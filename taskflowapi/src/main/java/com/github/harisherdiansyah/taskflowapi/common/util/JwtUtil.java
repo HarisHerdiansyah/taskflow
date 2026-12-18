@@ -23,6 +23,7 @@ public class JwtUtil {
   public static final String REFRESH_TOKEN_TYPE = "refresh";
   public static final String USER_ID_CLAIM = "userId";
   public static final String EMAIL_CLAIM = "email";
+  public static final String SESSION_ID_CLAIM = "sid";
 
   private final SecretKey signingKey;
   private final long accessTokenExpirationMs;
@@ -44,11 +45,15 @@ public class JwtUtil {
   }
 
   public String generateAccessToken(UserPrincipal userPrincipal) {
-    return buildToken(userPrincipal, ACCESS_TOKEN_TYPE, accessTokenExpirationMs);
+    return generateAccessToken(userPrincipal, null);
+  }
+
+  public String generateAccessToken(UserPrincipal userPrincipal, String sessionId) {
+    return buildToken(userPrincipal, ACCESS_TOKEN_TYPE, accessTokenExpirationMs, sessionId);
   }
 
   public String generateRefreshToken(UserPrincipal userPrincipal) {
-    return buildToken(userPrincipal, REFRESH_TOKEN_TYPE, refreshTokenExpirationMs);
+    return buildToken(userPrincipal, REFRESH_TOKEN_TYPE, refreshTokenExpirationMs, null);
   }
 
   public Claims parseAccessToken(String token) {
@@ -72,6 +77,10 @@ public class JwtUtil {
     return claims.get(EMAIL_CLAIM, String.class);
   }
 
+  public String parseSessionId(Claims claims) {
+    return claims.get(SESSION_ID_CLAIM, String.class);
+  }
+
   private Claims parseClaims(String token, String expectedType) {
     var parserBuilder = Jwts.parser().verifyWith(signingKey);
     if (expectedType != null) {
@@ -83,7 +92,8 @@ public class JwtUtil {
   private String buildToken(
       UserPrincipal userPrincipal,
       String tokenType,
-      long expirationMs) {
+      long expirationMs,
+      String sessionId) {
     if (userPrincipal == null || userPrincipal.getUsername() == null || userPrincipal.getUsername().isBlank()) {
       throw new IllegalArgumentException("Token subject must not be blank");
     }
@@ -104,6 +114,9 @@ public class JwtUtil {
     }
     if (userPrincipal.getEmail() != null) {
       builder.claim(EMAIL_CLAIM, userPrincipal.getEmail());
+    }
+    if (sessionId != null && !sessionId.isBlank()) {
+      builder.claim(SESSION_ID_CLAIM, sessionId);
     }
 
     return builder

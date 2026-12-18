@@ -193,6 +193,7 @@ class AuthenticationServiceTest {
     assertEquals(Duration.ofMillis(REFRESH_EXP_MS), cookie.getMaxAge());
 
     String rtJti = jwtUtil.parseRefreshToken(cookie.getValue()).getId();
+    assertEquals(rtJti, jwtUtil.parseSessionId(accessClaims));
     verify(valueOperations).set(
         eq("auth:" + rtJti),
         startsWith(userId.toString() + "\n"),
@@ -224,7 +225,9 @@ class AuthenticationServiceTest {
         eq(Duration.ofMillis(REFRESH_EXP_MS)));
     verify(setOperations).add("user-sessions:" + userId, newJti);
     assertNotNull(result.response().accessToken());
-    assertEquals(userId, jwtUtil.parseUserId(jwtUtil.parseAccessToken(result.response().accessToken())));
+    var accessClaims = jwtUtil.parseAccessToken(result.response().accessToken());
+    assertEquals(userId, jwtUtil.parseUserId(accessClaims));
+    assertEquals(newJti, jwtUtil.parseSessionId(accessClaims));
   }
 
   @Test
@@ -478,7 +481,7 @@ class AuthenticationServiceTest {
         userId + "\nSafari on iOS\n10.0.0.2\n" + OffsetDateTime.now(ZoneOffset.UTC).minusHours(2) + "\ntrue");
     when(valueOperations.get("auth:expired-jti")).thenReturn(null);
 
-    List<ActiveSessionResponse> sessions = authService.getActiveSessions(userId, currentRt);
+    List<ActiveSessionResponse> sessions = authService.getActiveSessions(userId, currentJti);
 
     assertEquals(2, sessions.size());
     assertTrue(sessions.get(0).current());

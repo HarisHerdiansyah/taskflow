@@ -39,7 +39,6 @@ import com.github.harisherdiansyah.taskflowapi.user.dto.ChangePasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.user.dto.UpdateProfileRequest;
 import com.github.harisherdiansyah.taskflowapi.user.dto.UserProfileResponse;
 
-import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -67,6 +66,7 @@ class UserControllerTest {
         .username("harisdev")
         .email("haris@example.com")
         .isVerified(true)
+        .sessionId("s1")
         .build();
     SecurityContextHolder.getContext().setAuthentication(
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
@@ -150,13 +150,13 @@ class UserControllerTest {
 
   @Test
   void sessionsEndpoints_listRevokeOneAndRevokeAll() throws Exception {
-    when(userService.getActiveSessions(userId, "rt-cookie")).thenReturn(List.of(
+    when(userService.getActiveSessions(userId, "s1")).thenReturn(List.of(
         new ActiveSessionResponse("s1", "Chrome on Linux", "127.0.0.1", OffsetDateTime.now(), true, false)));
     doNothing().when(userService).revokeSession(userId, "s2");
     when(userService.revokeAllSessions(userId)).thenReturn(
         ResponseCookie.from("refresh_token", "").path("/api/auth").maxAge(Duration.ZERO).build());
 
-    mockMvc.perform(get("/api/users/me/sessions").cookie(new Cookie("refresh_token", "rt-cookie")))
+    mockMvc.perform(get("/api/users/me/sessions"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].sessionId").value("s1"))
         .andExpect(jsonPath("$.data[0].current").value(true));

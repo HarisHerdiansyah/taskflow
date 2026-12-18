@@ -19,6 +19,7 @@ public class UserPrincipal implements UserDetails {
   private final String email;
   private final String password;
   private final boolean isVerified;
+  private final String sessionId;
 
   @Override
   public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -27,6 +28,10 @@ public class UserPrincipal implements UserDetails {
 
   public UUID getId() {
     return id;
+  }
+
+  public String getSessionId() {
+    return sessionId;
   }
 
   @Override

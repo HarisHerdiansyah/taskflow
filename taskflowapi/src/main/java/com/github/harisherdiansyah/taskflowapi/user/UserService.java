@@ -72,8 +72,8 @@ public class UserService {
   }
 
   /** Lists all active device sessions belonging to {@code userId}. */
-  public List<ActiveSessionResponse> getActiveSessions(UUID userId, String currentRefreshToken) {
-    return authService.getActiveSessions(userId, currentRefreshToken);
+  public List<ActiveSessionResponse> getActiveSessions(UUID userId, String currentSessionId) {
+    return authService.getActiveSessions(userId, currentSessionId);
   }
 
   /** Revokes one active session belonging to {@code userId}. */

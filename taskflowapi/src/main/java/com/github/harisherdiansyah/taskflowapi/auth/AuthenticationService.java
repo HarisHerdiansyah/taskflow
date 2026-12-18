@@ -267,14 +267,13 @@ public class AuthenticationService {
    * Returns all active sessions for the user, pruning expired session IDs from
    * the user's session index set.
    */
-  public List<ActiveSessionResponse> getActiveSessions(UUID userId, String currentRefreshToken) {
+  public List<ActiveSessionResponse> getActiveSessions(UUID userId, String currentSessionId) {
     String userSessionsKey = buildTokenKey(USER_SESSIONS_KEY_PREFIX, userId.toString());
     Set<String> sessionIds = redisTemplate.opsForSet().members(userSessionsKey);
     if (sessionIds == null || sessionIds.isEmpty()) {
       return List.of();
     }
 
-    String currentSessionId = extractSessionId(currentRefreshToken);
     List<ActiveSessionResponse> sessions = new ArrayList<>();
 
     for (String sessionId : sessionIds) {
@@ -403,11 +402,11 @@ public class AuthenticationService {
    * user-session index in Redis, and builds the HttpOnly refresh cookie.
    */
   private LoginResult createSession(UserPrincipal userPrincipal, String userAgent, String ipAddress) {
-    String accessToken = jwtUtil.generateAccessToken(userPrincipal);
     String refreshToken = jwtUtil.generateRefreshToken(userPrincipal);
 
     Duration refreshTtl = Duration.ofMillis(refreshTokenExpirationMs);
     String rtJti = jwtUtil.parseRefreshToken(refreshToken).getId();
+    String accessToken = jwtUtil.generateAccessToken(userPrincipal, rtJti);
     String sessionKey = buildTokenKey(SESSION_KEY_PREFIX, rtJti);
 
     String userIdStr = userPrincipal.getId() != null ? userPrincipal.getId().toString() : "";
@@ -439,19 +438,6 @@ public class AuthenticationService {
         .maxAge(maxAge)
         .sameSite("Lax")
         .build();
-  }
-
-  /** Parses the session ID ({@code jti}) from a refresh token, or {@code null}. */
-  private String extractSessionId(String refreshToken) {
-    if (!StringUtils.hasText(refreshToken)) {
-      return null;
-    }
-
-    try {
-      return jwtUtil.parseRefreshToken(refreshToken).getId();
-    } catch (JwtException | IllegalArgumentException ex) {
-      return null;
-    }
   }
 
   /** Parses newline-delimited session metadata stored in {@code auth:<jti>}. */

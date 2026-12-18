@@ -150,10 +150,10 @@ class UserServiceTest {
         new ActiveSessionResponse("s1", "Chrome on Linux", "127.0.0.1", OffsetDateTime.now(), true, false));
     ResponseCookie clearedCookie = ResponseCookie.from("refresh_token", "").maxAge(Duration.ZERO).build();
 
-    when(authService.getActiveSessions(userId, "rt")).thenReturn(expected);
+    when(authService.getActiveSessions(userId, "session-1")).thenReturn(expected);
     when(authService.buildClearedRefreshCookie()).thenReturn(clearedCookie);
 
-    assertEquals(expected, userService.getActiveSessions(userId, "rt"));
+    assertEquals(expected, userService.getActiveSessions(userId, "session-1"));
 
     userService.revokeSession(userId, "s1");
     verify(authService).revokeSession(userId, "s1");

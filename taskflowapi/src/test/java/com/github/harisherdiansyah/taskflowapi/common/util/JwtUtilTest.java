@@ -3,6 +3,7 @@ package com.github.harisherdiansyah.taskflowapi.common.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,7 +51,16 @@ class JwtUtilTest {
     assertEquals("haris@example.com", jwtUtil.parseEmail(claims));
     assertEquals(JwtUtil.ACCESS_TOKEN_TYPE, claims.get(JwtUtil.TOKEN_TYPE_CLAIM, String.class));
     assertNotNull(claims.getId());
+    assertNull(jwtUtil.parseSessionId(claims));
     assertThrows(IncorrectClaimException.class, () -> jwtUtil.parseRefreshToken(token));
+  }
+
+  @Test
+  void generateAndParseAccessTokenWithSessionId_includesSidClaim() {
+    String token = jwtUtil.generateAccessToken(userPrincipal, "session-123");
+    Claims claims = jwtUtil.parseAccessToken(token);
+
+    assertEquals("session-123", jwtUtil.parseSessionId(claims));
   }
 
   @Test

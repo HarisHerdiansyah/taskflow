@@ -7,7 +7,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ActiveSessionResponse;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
@@ -64,9 +62,10 @@ public class UserController {
 
   @GetMapping("/me/sessions")
   public ResponseEntity<ApiResponse<List<ActiveSessionResponse>>> getActiveSessions(
-      @AuthenticationPrincipal UserPrincipal userPrincipal,
-      @CookieValue(name = AuthenticationService.REFRESH_TOKEN_COOKIE_NAME, defaultValue = "") String rt) {
-    List<ActiveSessionResponse> sessions = userService.getActiveSessions(userPrincipal.getId(), rt);
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    List<ActiveSessionResponse> sessions = userService.getActiveSessions(
+        userPrincipal.getId(),
+        userPrincipal.getSessionId());
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Active sessions retrieved.", sessions));
   }
 

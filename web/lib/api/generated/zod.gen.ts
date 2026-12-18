@@ -41,6 +41,27 @@ export const zApiResponseVoid = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zProjectInfoResponse = z.object({
+    name: z.string(),
+    description: z.string(),
+    status: z.enum([
+        'on_hold',
+        'on_going',
+        'archived',
+        'done'
+    ])
+});
+
+export const zApiResponseProjectInfoResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zProjectInfoResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zCreateTicketStatusRequest = z.object({
     name: z.string().min(1).max(50),
     colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
@@ -133,6 +154,17 @@ export const zChangePasswordRequest = z.object({
     newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
 });
 
+export const zUpdateProjectRequest = z.object({
+    name: z.string().min(0).max(255),
+    description: z.string().min(1),
+    status: z.enum([
+        'on_hold',
+        'on_going',
+        'archived',
+        'done'
+    ])
+});
+
 export const zUpdateTicketStatusRequest = z.object({
     name: z.string().min(1).max(50),
     colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
@@ -165,7 +197,7 @@ export const zProjectAggregateResponse = z.object({
     projectStatus: z.enum([
         'on_hold',
         'on_going',
-        'terminated',
+        'archived',
         'done'
     ]),
     totalTicket: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional(),
@@ -177,27 +209,6 @@ export const zApiResponseListProjectAggregateResponse = z.object({
     status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
     message: z.string(),
     data: z.array(zProjectAggregateResponse).optional(),
-    errors: z.record(z.string()).optional(),
-    path: z.string().optional(),
-    timestamp: z.string().datetime()
-});
-
-export const zProjectInfoResponse = z.object({
-    name: z.string(),
-    description: z.string(),
-    status: z.enum([
-        'on_hold',
-        'on_going',
-        'terminated',
-        'done'
-    ])
-});
-
-export const zApiResponseProjectInfoResponse = z.object({
-    success: z.boolean(),
-    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    message: z.string(),
-    data: zProjectInfoResponse.optional(),
     errors: z.record(z.string()).optional(),
     path: z.string().optional(),
     timestamp: z.string().datetime()
@@ -250,6 +261,15 @@ export const zCreateProjectBody = zNewProjectRequest;
  * OK
  */
 export const zCreateProjectResponse = zApiResponseVoid;
+
+export const zUnarchiveProjectPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zUnarchiveProjectResponse = zApiResponseProjectInfoResponse;
 
 export const zGetTicketStatusesPath = z.object({
     codePrefix: z.string()
@@ -342,6 +362,35 @@ export const zChangePasswordBody = zChangePasswordRequest;
  */
 export const zChangePasswordResponse = zApiResponseVoid;
 
+export const zArchiveProjectPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zArchiveProjectResponse = zApiResponseVoid;
+
+export const zGetProjectInfoPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetProjectInfoResponse = zApiResponseProjectInfoResponse;
+
+export const zUpdateProjectBody = zUpdateProjectRequest;
+
+export const zUpdateProjectPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zUpdateProjectResponse = zApiResponseProjectInfoResponse;
+
 export const zDeleteTicketStatusPath = z.object({
     codePrefix: z.string(),
     statusId: z.string().uuid()
@@ -377,15 +426,6 @@ export const zRevokeAllSessionsResponse = zApiResponseVoid;
  * OK
  */
 export const zGetActiveSessionsResponse = zApiResponseListActiveSessionResponse;
-
-export const zGetProjectInfoPath = z.object({
-    codePrefix: z.string()
-});
-
-/**
- * OK
- */
-export const zGetProjectInfoResponse = zApiResponseProjectInfoResponse;
 
 export const zGetProjectMembersPath = z.object({
     codePrefix: z.string()

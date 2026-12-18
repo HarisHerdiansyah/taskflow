@@ -47,6 +47,24 @@ export type ApiResponseVoid = {
     timestamp: string;
 };
 
+export type ApiResponseProjectInfoResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: ProjectInfoResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type ProjectInfoResponse = {
+    name: string;
+    description: string;
+    status: 'on_hold' | 'on_going' | 'archived' | 'done';
+};
+
 export type CreateTicketStatusRequest = {
     name: string;
     colorHex: string;
@@ -145,6 +163,12 @@ export type ChangePasswordRequest = {
     newPassword: string;
 };
 
+export type UpdateProjectRequest = {
+    name: string;
+    description: string;
+    status: 'on_hold' | 'on_going' | 'archived' | 'done';
+};
+
 export type UpdateTicketStatusRequest = {
     name: string;
     colorHex: string;
@@ -188,27 +212,9 @@ export type ProjectAggregateResponse = {
     projectName: string;
     codePrefix: string;
     description: string;
-    projectStatus: 'on_hold' | 'on_going' | 'terminated' | 'done';
+    projectStatus: 'on_hold' | 'on_going' | 'archived' | 'done';
     totalTicket?: number;
     totalMember?: number;
-};
-
-export type ApiResponseProjectInfoResponse = {
-    success: boolean;
-    status: number;
-    message: string;
-    data?: ProjectInfoResponse;
-    errors?: {
-        [key: string]: string;
-    };
-    path?: string;
-    timestamp: string;
-};
-
-export type ProjectInfoResponse = {
-    name: string;
-    description: string;
-    status: 'on_hold' | 'on_going' | 'terminated' | 'done';
 };
 
 export type ApiResponseListProjectMemberResponse = {
@@ -283,6 +289,24 @@ export type CreateProjectResponses = {
 };
 
 export type CreateProjectResponse = CreateProjectResponses[keyof CreateProjectResponses];
+
+export type UnarchiveProjectData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/unarchive';
+};
+
+export type UnarchiveProjectResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseProjectInfoResponse;
+};
+
+export type UnarchiveProjectResponse = UnarchiveProjectResponses[keyof UnarchiveProjectResponses];
 
 export type GetTicketStatusesData = {
     body?: never;
@@ -496,6 +520,60 @@ export type ChangePasswordResponses = {
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
+export type ArchiveProjectData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}';
+};
+
+export type ArchiveProjectResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ArchiveProjectResponse = ArchiveProjectResponses[keyof ArchiveProjectResponses];
+
+export type GetProjectInfoData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}';
+};
+
+export type GetProjectInfoResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseProjectInfoResponse;
+};
+
+export type GetProjectInfoResponse = GetProjectInfoResponses[keyof GetProjectInfoResponses];
+
+export type UpdateProjectData = {
+    body: UpdateProjectRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}';
+};
+
+export type UpdateProjectResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseProjectInfoResponse;
+};
+
+export type UpdateProjectResponse = UpdateProjectResponses[keyof UpdateProjectResponses];
+
 export type DeleteTicketStatusData = {
     body?: never;
     path: {
@@ -567,24 +645,6 @@ export type GetActiveSessionsResponses = {
 };
 
 export type GetActiveSessionsResponse = GetActiveSessionsResponses[keyof GetActiveSessionsResponses];
-
-export type GetProjectInfoData = {
-    body?: never;
-    path: {
-        codePrefix: string;
-    };
-    query?: never;
-    url: '/api/projects/{codePrefix}';
-};
-
-export type GetProjectInfoResponses = {
-    /**
-     * OK
-     */
-    200: ApiResponseProjectInfoResponse;
-};
-
-export type GetProjectInfoResponse = GetProjectInfoResponses[keyof GetProjectInfoResponses];
 
 export type GetProjectMembersData = {
     body?: never;

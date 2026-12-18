@@ -14,10 +14,12 @@ import {
 } from "@/components/ui/card";
 import { apiClient, getCurrentUser } from "@/lib/api/client";
 import {
+  getProjectInfo,
   getProjectMembers,
   getTicketStatuses,
   reorderTicketStatuses,
   type ApiResponseVoid,
+  type ProjectInfoResponse,
   type ProjectMemberResponse,
   type TicketStatusResponse,
 } from "@/lib/api/generated";
@@ -31,6 +33,9 @@ interface ProjectWorkflowProps {
 export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
   const [statuses, setStatuses] = useState<TicketStatusResponse[]>([]);
   const [members, setMembers] = useState<ProjectMemberResponse[]>([]);
+  const [projectStatus, setProjectStatus] = useState<
+    ProjectInfoResponse["status"] | null
+  >(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isReordering, setIsReordering] = useState(false);
 
@@ -43,12 +48,15 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
   const isAdmin = me?.role === "admin";
+  const isArchived = projectStatus === "archived";
+  const canManage = isAdmin && !isArchived;
 
   const fetchWorkflowData = useCallback(async () => {
     try {
-      const [statusRes, memberRes] = await Promise.all([
+      const [statusRes, memberRes, infoRes] = await Promise.all([
         getTicketStatuses({ client: apiClient, path: { codePrefix } }),
         getProjectMembers({ client: apiClient, path: { codePrefix } }),
+        getProjectInfo({ client: apiClient, path: { codePrefix } }),
       ]);
 
       if (statusRes.error) {
@@ -60,6 +68,10 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
 
       if (!memberRes.error && memberRes.data?.data) {
         setMembers(memberRes.data.data);
+      }
+
+      if (!infoRes.error && infoRes.data?.data) {
+        setProjectStatus(infoRes.data.data.status);
       }
     } catch {
       toast.error("Unable to reach server. Please try again.");
@@ -128,7 +140,7 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
               completion stages.
             </CardDescription>
           </div>
-          {isAdmin && (
+          {canManage && (
             <Button onClick={openCreateDialog}>
               <Plus />
               Add Stage
@@ -137,7 +149,12 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!isLoading && !isAdmin && (
+        {!isLoading && isArchived && (
+          <p className="text-sm text-muted-foreground">
+            This project is archived. Workflow stages are read-only.
+          </p>
+        )}
+        {!isLoading && !isArchived && !isAdmin && (
           <p className="text-sm text-muted-foreground">
             Only project admins can manage workflow stages.
           </p>
@@ -159,7 +176,7 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  {isAdmin && (
+                  {canManage && (
                     <div className="flex items-center gap-1">
                       <Button
                         type="button"
@@ -203,7 +220,7 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
                     {status.ticketCount ?? 0} ticket(s)
                   </span>
 
-                  {isAdmin && (
+                  {canManage && (
                     <>
                       <Button
                         type="button"

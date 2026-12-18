@@ -33,7 +33,10 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
   List<ProjectMemberResponse> findProjectMembersByProjectCodePrefix(@Param("codePrefix") String codePrefix);
 
   default List<ProjectAggregateResponse> findProjectListAgg(UUID userId) {
-    return findProjectListAgg(userId, List.of(ProjectRole.admin, ProjectRole.maintainer));
+    return findProjectListAgg(
+        userId,
+        List.of(ProjectRole.admin, ProjectRole.maintainer),
+        ProjectStatus.archived);
   }
 
   @Query("""
@@ -54,9 +57,11 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
         ON t.project = p
         AND (pm.role IN :privilegedRoles OR t.isVisibleToMember = true)
       WHERE pm.user.id = :userId
-      GROUP BY p.id, p.name, p.codePrefix, p.description, p.status
+      GROUP BY p.id, p.name, p.codePrefix, p.description, p.status, p.createdAt
+      ORDER BY CASE WHEN p.status = :archivedStatus THEN 1 ELSE 0 END ASC, p.createdAt DESC
       """)
   List<ProjectAggregateResponse> findProjectListAgg(
       @Param("userId") UUID userId,
-      @Param("privilegedRoles") List<ProjectRole> privilegedRoles);
+      @Param("privilegedRoles") List<ProjectRole> privilegedRoles,
+      @Param("archivedStatus") ProjectStatus archivedStatus);
 }

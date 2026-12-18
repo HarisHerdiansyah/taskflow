@@ -5,7 +5,9 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,6 +19,7 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 
 import jakarta.validation.Valid;
@@ -54,6 +57,36 @@ public class ProjectController {
     ProjectInfoResponse response = projectService.getProjectInfo(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Project information retrieved.", response));
+  }
+
+  @RequireActiveProject
+  @PatchMapping("/{codePrefix}")
+  public ResponseEntity<ApiResponse<ProjectInfoResponse>> updateProject(
+      @PathVariable String codePrefix,
+      @Valid @RequestBody UpdateProjectRequest request,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    ProjectInfoResponse response = projectService.updateProject(codePrefix, request, userPrincipal.getId());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project information updated.", response));
+  }
+
+  @RequireActiveProject
+  @DeleteMapping("/{codePrefix}")
+  public ResponseEntity<ApiResponse<Void>> archiveProject(
+      @PathVariable String codePrefix,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    projectService.archiveProject(codePrefix, userPrincipal.getId());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project has been archived."));
+  }
+
+  @PostMapping("/{codePrefix}/unarchive")
+  public ResponseEntity<ApiResponse<ProjectInfoResponse>> unarchiveProject(
+      @PathVariable String codePrefix,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    ProjectInfoResponse response = projectService.unarchiveProject(codePrefix, userPrincipal.getId());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project has been unarchived.", response));
   }
 
   @GetMapping("/{codePrefix}/members")

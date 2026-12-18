@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,7 +30,9 @@ import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationRepository;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.TicketStatus;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 
 import jakarta.persistence.EntityManager;
@@ -159,6 +163,103 @@ class ProjectIntegrationTest {
     assertEquals("DONE", statuses.get(2).getName());
     assertTrue(statuses.get(2).isDone());
     assertEquals("#0D9488", statuses.get(2).getColorHex());
+  }
+
+  @Test
+  void updateArchiveUnarchiveAndArchivedGuard_workEndToEndAgainstPostgres() throws Exception {
+    User user = authRepo.saveAndFlush(User.builder()
+        .username("archive_user")
+        .email("archive_user@example.com")
+        .firstName("Haris")
+        .lastName("Herdiansyah")
+        .password("hashed-password")
+        .build());
+
+    String accessToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(user.getId())
+        .username(user.getUsername())
+        .email(user.getEmail())
+        .build());
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new NewProjectRequest("Old Archive", "ARCH1", "First project"))))
+        .andExpect(status().isCreated());
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new NewProjectRequest("Active Project", "ACTV1", "Second project"))))
+        .andExpect(status().isCreated());
+
+    // Update metadata and reject archived status via PATCH (Option 1)
+    mockMvc.perform(patch("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new UpdateProjectRequest("Updated Archive", "Updated desc", ProjectStatus.on_hold))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.name").value("Updated Archive"))
+        .andExpect(jsonPath("$.data.status").value("on_hold"));
+
+    mockMvc.perform(patch("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new UpdateProjectRequest("Updated Archive", "Updated desc", ProjectStatus.archived))))
+        .andExpect(status().isBadRequest());
+
+    // Archive via DELETE (soft-archive, row stays in DB and moves to last in dashboard)
+    mockMvc.perform(delete("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(get("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("archived"));
+
+    mockMvc.perform(get("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].codePrefix").value("ACTV1"))
+        .andExpect(jsonPath("$.data[1].codePrefix").value("ARCH1"))
+        .andExpect(jsonPath("$.data[1].projectStatus").value("archived"));
+
+    // ActiveProjectInterceptor blocks mutating endpoints on archived projects
+    mockMvc.perform(patch("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new UpdateProjectRequest("Blocked", "Blocked", ProjectStatus.on_going))))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(post("/api/projects/ARCH1/statuses")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
+        .andExpect(status().isForbidden());
+
+    // Read-only workflow remains accessible
+    mockMvc.perform(get("/api/projects/ARCH1/statuses")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk());
+
+    // Unarchive restores to on_going and re-enables updates
+    mockMvc.perform(post("/api/projects/ARCH1/unarchive")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("on_going"));
+
+    mockMvc.perform(patch("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new UpdateProjectRequest("Restored Name", "Restored desc", ProjectStatus.done))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("done"));
   }
 }
 

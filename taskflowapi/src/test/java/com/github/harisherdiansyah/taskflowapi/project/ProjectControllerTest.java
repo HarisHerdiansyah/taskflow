@@ -4,7 +4,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,6 +35,7 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -138,6 +141,40 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data[0].projectStatus").value("on_going"))
         .andExpect(jsonPath("$.data[0].totalTicket").value(4))
         .andExpect(jsonPath("$.data[0].totalMember").value(2));
+  }
+
+  @Test
+  void updateArchiveAndUnarchiveProject_endpointsWorkAndValidate() throws Exception {
+    UpdateProjectRequest validUpdate = new UpdateProjectRequest("Updated Name", "Updated Desc", ProjectStatus.done);
+    when(projectService.updateProject(eq("TFC"), any(UpdateProjectRequest.class), eq(userId)))
+        .thenReturn(new ProjectInfoResponse("Updated Name", "Updated Desc", ProjectStatus.done));
+    doNothing().when(projectService).archiveProject("TFC", userId);
+    when(projectService.unarchiveProject("TFC", userId))
+        .thenReturn(new ProjectInfoResponse("Updated Name", "Updated Desc", ProjectStatus.on_going));
+
+    mockMvc.perform(patch("/api/projects/TFC")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(validUpdate)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.name").value("Updated Name"))
+        .andExpect(jsonPath("$.data.status").value("done"));
+
+    UpdateProjectRequest invalidUpdate = new UpdateProjectRequest("", "", null);
+    mockMvc.perform(patch("/api/projects/TFC")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(invalidUpdate)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.name").exists())
+        .andExpect(jsonPath("$.errors.description").exists())
+        .andExpect(jsonPath("$.errors.status").exists());
+
+    mockMvc.perform(delete("/api/projects/TFC"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/projects/TFC/unarchive"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("on_going"));
   }
 }
 

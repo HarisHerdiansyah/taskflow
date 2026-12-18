@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
+import com.github.harisherdiansyah.taskflowapi.project.RequireActiveProject;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ReorderTicketStatusesRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
@@ -45,6 +46,7 @@ public class TicketStatusController {
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow statuses retrieved.", statuses));
   }
 
+  @RequireActiveProject
   @PostMapping
   public ResponseEntity<ApiResponse<TicketStatusResponse>> createTicketStatus(
       @PathVariable String codePrefix,
@@ -55,6 +57,7 @@ public class TicketStatusController {
         .body(ApiResponse.success(HttpStatus.CREATED, "Workflow status created.", created));
   }
 
+  @RequireActiveProject
   @PatchMapping("/{statusId}")
   public ResponseEntity<ApiResponse<TicketStatusResponse>> updateTicketStatus(
       @PathVariable String codePrefix,
@@ -69,6 +72,7 @@ public class TicketStatusController {
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow status updated.", updated));
   }
 
+  @RequireActiveProject
   @PutMapping("/reorder")
   public ResponseEntity<ApiResponse<List<TicketStatusResponse>>> reorderTicketStatuses(
       @PathVariable String codePrefix,
@@ -81,6 +85,7 @@ public class TicketStatusController {
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow statuses reordered.", reordered));
   }
 
+  @RequireActiveProject
   @DeleteMapping("/{statusId}")
   public ResponseEntity<ApiResponse<Void>> deleteTicketStatus(
       @PathVariable String codePrefix,

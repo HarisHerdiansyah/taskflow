@@ -152,10 +152,13 @@ class ProjectIntegrationTest {
     assertEquals(3, statuses.size());
     assertEquals("TODO", statuses.get(0).getName());
     assertFalse(statuses.get(0).isDone());
+    assertEquals("#64748B", statuses.get(0).getColorHex());
     assertEquals("IN PROGRESS", statuses.get(1).getName());
     assertFalse(statuses.get(1).isDone());
+    assertEquals("#2563EB", statuses.get(1).getColorHex());
     assertEquals("DONE", statuses.get(2).getName());
     assertTrue(statuses.get(2).isDone());
+    assertEquals("#0D9488", statuses.get(2).getColorHex());
   }
 }
 

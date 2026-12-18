@@ -1,4 +1,8 @@
-import { ProjectDetailForm, ProjectMember } from "@/components/projects";
+import {
+  ProjectDetailForm,
+  ProjectMember,
+  ProjectWorkflow,
+} from "@/components/projects";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default async function ProjectDetail({
@@ -15,12 +19,16 @@ export default async function ProjectDetail({
         <TabsList>
           <TabsTrigger value="information">Information</TabsTrigger>
           <TabsTrigger value="member">Member</TabsTrigger>
+          <TabsTrigger value="workflow">Workflow</TabsTrigger>
         </TabsList>
         <TabsContent value="information">
           <ProjectDetailForm codePrefix={codePrefix} />
         </TabsContent>
         <TabsContent value="member">
           <ProjectMember codePrefix={codePrefix} />
+        </TabsContent>
+        <TabsContent value="workflow">
+          <ProjectWorkflow codePrefix={codePrefix} />
         </TabsContent>
       </Tabs>
     </div>

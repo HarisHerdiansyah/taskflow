@@ -4,6 +4,31 @@ export type ClientOptions = {
     baseUrl: 'http://localhost:8080' | (string & {});
 };
 
+export type ReorderTicketStatusesRequest = {
+    statusIds: Array<string>;
+};
+
+export type ApiResponseListTicketStatusResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<TicketStatusResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type TicketStatusResponse = {
+    id: string;
+    name: string;
+    sortOrder?: number;
+    isDone?: boolean;
+    colorHex: string;
+    ticketCount?: number;
+};
+
 export type NewProjectRequest = {
     name: string;
     codePrefix: string;
@@ -15,6 +40,24 @@ export type ApiResponseVoid = {
     status: number;
     message: string;
     data?: unknown;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type CreateTicketStatusRequest = {
+    name: string;
+    colorHex: string;
+    isDone?: boolean;
+};
+
+export type ApiResponseTicketStatusResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: TicketStatusResponse;
     errors?: {
         [key: string]: string;
     };
@@ -102,6 +145,12 @@ export type ChangePasswordRequest = {
     newPassword: string;
 };
 
+export type UpdateTicketStatusRequest = {
+    name: string;
+    colorHex: string;
+    isDone?: boolean;
+};
+
 export type ActiveSessionResponse = {
     sessionId: string;
     device: string;
@@ -185,6 +234,24 @@ export type HealthResponse = {
     status: string;
 };
 
+export type ReorderTicketStatusesData = {
+    body: ReorderTicketStatusesRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/statuses/reorder';
+};
+
+export type ReorderTicketStatusesResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListTicketStatusResponse;
+};
+
+export type ReorderTicketStatusesResponse = ReorderTicketStatusesResponses[keyof ReorderTicketStatusesResponses];
+
 export type GetProjectListData = {
     body?: never;
     path?: never;
@@ -216,6 +283,42 @@ export type CreateProjectResponses = {
 };
 
 export type CreateProjectResponse = CreateProjectResponses[keyof CreateProjectResponses];
+
+export type GetTicketStatusesData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/statuses';
+};
+
+export type GetTicketStatusesResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListTicketStatusResponse;
+};
+
+export type GetTicketStatusesResponse = GetTicketStatusesResponses[keyof GetTicketStatusesResponses];
+
+export type CreateTicketStatusData = {
+    body: CreateTicketStatusRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/statuses';
+};
+
+export type CreateTicketStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketStatusResponse;
+};
+
+export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
 
 export type VerifyEmailData = {
     body: VerifyEmailRequest;
@@ -392,6 +495,46 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type DeleteTicketStatusData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+        statusId: string;
+    };
+    query?: {
+        targetStatusId?: string;
+    };
+    url: '/api/projects/{codePrefix}/statuses/{statusId}';
+};
+
+export type DeleteTicketStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type DeleteTicketStatusResponse = DeleteTicketStatusResponses[keyof DeleteTicketStatusResponses];
+
+export type UpdateTicketStatusData = {
+    body: UpdateTicketStatusRequest;
+    path: {
+        codePrefix: string;
+        statusId: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/statuses/{statusId}';
+};
+
+export type UpdateTicketStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketStatusResponse;
+};
+
+export type UpdateTicketStatusResponse = UpdateTicketStatusResponses[keyof UpdateTicketStatusResponses];
 
 export type RevokeAllSessionsData = {
     body?: never;

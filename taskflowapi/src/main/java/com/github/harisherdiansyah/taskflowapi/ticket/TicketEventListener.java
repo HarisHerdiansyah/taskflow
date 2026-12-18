@@ -31,18 +31,21 @@ public class TicketEventListener {
             .name("TODO")
             .sortOrder(0)
             .isDone(false)
+            .colorHex("#64748B")
             .build(),
         TicketStatus.builder()
             .project(projectRef)
             .name("IN PROGRESS")
             .sortOrder(1)
             .isDone(false)
+            .colorHex("#2563EB")
             .build(),
         TicketStatus.builder()
             .project(projectRef)
             .name("DONE")
             .sortOrder(2)
             .isDone(true)
+            .colorHex("#0D9488")
             .build());
 
     ticketStatusRepo.saveAll(defaultStatuses);

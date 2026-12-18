@@ -2,6 +2,29 @@
 
 import { z } from 'zod';
 
+export const zReorderTicketStatusesRequest = z.object({
+    statusIds: z.array(z.string().uuid()).min(1)
+});
+
+export const zTicketStatusResponse = z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    sortOrder: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
+    isDone: z.boolean().optional(),
+    colorHex: z.string(),
+    ticketCount: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional()
+});
+
+export const zApiResponseListTicketStatusResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zTicketStatusResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zNewProjectRequest = z.object({
     name: z.string().min(0).max(255),
     codePrefix: z.string().min(0).max(20),
@@ -13,6 +36,22 @@ export const zApiResponseVoid = z.object({
     status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
     message: z.string(),
     data: z.unknown().optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zCreateTicketStatusRequest = z.object({
+    name: z.string().min(1).max(50),
+    colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
+    isDone: z.boolean().optional()
+});
+
+export const zApiResponseTicketStatusResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zTicketStatusResponse.optional(),
     errors: z.record(z.string()).optional(),
     path: z.string().optional(),
     timestamp: z.string().datetime()
@@ -92,6 +131,12 @@ export const zApiResponseUserProfileResponse = z.object({
 export const zChangePasswordRequest = z.object({
     currentPassword: z.string().min(1),
     newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
+});
+
+export const zUpdateTicketStatusRequest = z.object({
+    name: z.string().min(1).max(50),
+    colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
+    isDone: z.boolean().optional()
 });
 
 export const zActiveSessionResponse = z.object({
@@ -183,6 +228,17 @@ export const zHealthResponse = z.object({
     status: z.string()
 });
 
+export const zReorderTicketStatusesBody = zReorderTicketStatusesRequest;
+
+export const zReorderTicketStatusesPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zReorderTicketStatusesResponse = zApiResponseListTicketStatusResponse;
+
 /**
  * OK
  */
@@ -194,6 +250,26 @@ export const zCreateProjectBody = zNewProjectRequest;
  * OK
  */
 export const zCreateProjectResponse = zApiResponseVoid;
+
+export const zGetTicketStatusesPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetTicketStatusesResponse = zApiResponseListTicketStatusResponse;
+
+export const zCreateTicketStatusBody = zCreateTicketStatusRequest;
+
+export const zCreateTicketStatusPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
 
 export const zVerifyEmailBody = zVerifyEmailRequest;
 
@@ -265,6 +341,32 @@ export const zChangePasswordBody = zChangePasswordRequest;
  * OK
  */
 export const zChangePasswordResponse = zApiResponseVoid;
+
+export const zDeleteTicketStatusPath = z.object({
+    codePrefix: z.string(),
+    statusId: z.string().uuid()
+});
+
+export const zDeleteTicketStatusQuery = z.object({
+    targetStatusId: z.string().uuid().optional()
+});
+
+/**
+ * OK
+ */
+export const zDeleteTicketStatusResponse = zApiResponseVoid;
+
+export const zUpdateTicketStatusBody = zUpdateTicketStatusRequest;
+
+export const zUpdateTicketStatusPath = z.object({
+    codePrefix: z.string(),
+    statusId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zUpdateTicketStatusResponse = zApiResponseTicketStatusResponse;
 
 /**
  * OK

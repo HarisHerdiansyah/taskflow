@@ -57,6 +57,10 @@ public class TicketStatus {
   private boolean isDone;
 
   @Builder.Default
+  @Column(name = "color_hex", nullable = false, length = 7)
+  private String colorHex = "#64748B";
+
+  @Builder.Default
   @OneToMany(mappedBy = "ticketStatus")
   private List<Ticket> tickets = new ArrayList<>();
 

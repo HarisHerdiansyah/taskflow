@@ -61,8 +61,7 @@ public class ProjectController {
         .body(ApiResponse.success(HttpStatus.OK, "Project information retrieved.", response));
   }
 
-  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
-  @RequireActiveProject
+  @PreAuthorize("@projectAuth.isAdminAndActive(#codePrefix, principal.id)")
   @PatchMapping("/{codePrefix}")
   public ResponseEntity<ApiResponse<ProjectInfoResponse>> updateProject(
       @PathVariable String codePrefix,
@@ -72,8 +71,7 @@ public class ProjectController {
         .body(ApiResponse.success(HttpStatus.OK, "Project information updated.", response));
   }
 
-  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
-  @RequireActiveProject
+  @PreAuthorize("@projectAuth.isAdminAndActive(#codePrefix, principal.id)")
   @DeleteMapping("/{codePrefix}")
   public ResponseEntity<ApiResponse<Void>> archiveProject(@PathVariable String codePrefix) {
     projectService.archiveProject(codePrefix);

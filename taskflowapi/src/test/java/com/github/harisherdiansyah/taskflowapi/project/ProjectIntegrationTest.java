@@ -234,7 +234,7 @@ class ProjectIntegrationTest {
         .andExpect(jsonPath("$.data[1].codePrefix").value("ARCH1"))
         .andExpect(jsonPath("$.data[1].projectStatus").value("archived"));
 
-    // ActiveProjectInterceptor blocks mutating endpoints on archived projects
+    // @projectAuth blocks mutating endpoints on archived projects
     mockMvc.perform(patch("/api/projects/ARCH1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
             .contentType(MediaType.APPLICATION_JSON)

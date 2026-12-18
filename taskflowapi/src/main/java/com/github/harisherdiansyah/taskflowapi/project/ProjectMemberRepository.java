@@ -8,18 +8,24 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UUID> {
+  interface ProjectAccess {
+    ProjectRole getRole();
+
+    ProjectStatus getStatus();
+  }
+
   Optional<ProjectMember> findByProjectIdAndUserId(UUID projectId, UUID userId);
 
   boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
 
   @Query("""
-      SELECT pm.role
+      SELECT pm.role AS role, p.status AS status
       FROM ProjectMember pm
       JOIN pm.project p
       WHERE p.codePrefix = :codePrefix
         AND pm.user.id = :userId
       """)
-  Optional<ProjectRole> findRoleByProjectCodePrefixAndUserId(
+  Optional<ProjectAccess> findAccessByProjectCodePrefixAndUserId(
       @Param("codePrefix") String codePrefix,
       @Param("userId") UUID userId);
 }

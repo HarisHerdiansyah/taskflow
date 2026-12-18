@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -29,7 +30,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { zNewProjectRequest } from "@/lib/api/generated/zod.gen";
 import { apiClient } from "@/lib/api/client";
-import { createProject } from "@/lib/api/generated";
+import {
+  createProjectMutation,
+  getProjectListQueryKey,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 import { handleApiFormError } from "@/lib/api/errors";
 
 const projectFormSchema = zNewProjectRequest.extend({
@@ -54,36 +58,36 @@ interface ProjectDialogProps {
 
 export default function ProjectDialog({ onSuccess }: ProjectDialogProps) {
   const [open, setOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const queryClient = useQueryClient();
 
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: { name: "", codePrefix: "", description: "" },
   });
 
-  async function onSubmit(data: ProjectFormValues) {
-    setIsSubmitting(true);
-
-    try {
-      const { error } = await createProject({
-        client: apiClient,
-        body: data,
+  const createMutate = useMutation({
+    ...createProjectMutation({ client: apiClient }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: getProjectListQueryKey({ client: apiClient }),
       });
-
-      if (error) {
-        handleApiFormError(error, data, form.setError, "Create project failed");
-        return;
-      }
-
       toast.success("Project created!");
       await onSuccess?.();
       form.reset();
       setOpen(false);
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    },
+    onError: (error, variables) => {
+      handleApiFormError(
+        error,
+        variables.body,
+        form.setError,
+        "Create project failed",
+      );
+    },
+  });
+
+  function onSubmit(data: ProjectFormValues) {
+    createMutate.mutate({ body: data });
   }
 
   return (
@@ -167,8 +171,8 @@ export default function ProjectDialog({ onSuccess }: ProjectDialogProps) {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
+              <Button type="submit" disabled={createMutate.isPending}>
+                {createMutate.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Creating...

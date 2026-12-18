@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,11 +22,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiClient } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import type { TicketStatusResponse } from "@/lib/api/generated";
 import {
-  deleteTicketStatus,
-  type ApiResponseVoid,
-  type TicketStatusResponse,
-} from "@/lib/api/generated";
+  deleteTicketStatusMutation,
+  getTicketStatusesQueryKey,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 
 interface DeleteStatusDialogProps {
   codePrefix: string;
@@ -33,7 +35,7 @@ interface DeleteStatusDialogProps {
   otherStatuses: TicketStatusResponse[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onDeleted: () => void | Promise<void>;
+  onDeleted?: () => void | Promise<void>;
 }
 
 export default function DeleteStatusDialog({
@@ -45,7 +47,7 @@ export default function DeleteStatusDialog({
   onDeleted,
 }: DeleteStatusDialogProps) {
   const [targetStatusId, setTargetStatusId] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
+  const queryClient = useQueryClient();
 
   const ticketCount = status?.ticketCount ?? 0;
   const requiresReassignment = ticketCount > 0;
@@ -56,32 +58,32 @@ export default function DeleteStatusDialog({
     }
   }, [open, status?.id]);
 
-  async function handleDelete() {
-    if (!status) return;
-    if (requiresReassignment && !targetStatusId) return;
-
-    setIsDeleting(true);
-    try {
-      const { data, error } = await deleteTicketStatus({
-        client: apiClient,
-        path: { codePrefix, statusId: status.id },
-        query: requiresReassignment ? { targetStatusId } : undefined,
+  const deleteMutate = useMutation({
+    ...deleteTicketStatusMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
+        queryKey: getTicketStatusesQueryKey({
+          client: apiClient,
+          path: { codePrefix },
+        }),
       });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to delete workflow stage.");
-        return;
-      }
-
       toast.success(data?.message ?? "Workflow status deleted.");
       onOpenChange(false);
-      await onDeleted();
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsDeleting(false);
-    }
+      await onDeleted?.();
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Failed to delete workflow stage."));
+    },
+  });
+
+  function handleDelete() {
+    if (!status || deleteMutate.isPending) return;
+    if (requiresReassignment && !targetStatusId) return;
+
+    deleteMutate.mutate({
+      path: { codePrefix, statusId: status.id },
+      query: requiresReassignment ? { targetStatusId } : undefined,
+    });
   }
 
   return (
@@ -107,7 +109,9 @@ export default function DeleteStatusDialog({
 
         {requiresReassignment && (
           <div className="space-y-2 py-2">
-            <Label htmlFor="target-status-select">Move existing tickets to</Label>
+            <Label htmlFor="target-status-select">
+              Move existing tickets to
+            </Label>
             <Select value={targetStatusId} onValueChange={setTargetStatusId}>
               <SelectTrigger id="target-status-select">
                 <SelectValue placeholder="Select destination stage" />
@@ -134,17 +138,20 @@ export default function DeleteStatusDialog({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={isDeleting}
+            disabled={deleteMutate.isPending}
           >
             Cancel
           </Button>
           <Button
             type="button"
             variant="destructive"
-            disabled={isDeleting || (requiresReassignment && !targetStatusId)}
-            onClick={() => void handleDelete()}
+            disabled={
+              deleteMutate.isPending ||
+              (requiresReassignment && !targetStatusId)
+            }
+            onClick={handleDelete}
           >
-            {isDeleting ? (
+            {deleteMutate.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Deleting...

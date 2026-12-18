@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,6 +53,7 @@ public class ProjectController {
         .body(ApiResponse.success(HttpStatus.CREATED, "New project has been initialized."));
   }
 
+  @PreAuthorize("@projectAuth.isMember(#codePrefix, principal.id)")
   @GetMapping("/{codePrefix}")
   public ResponseEntity<ApiResponse<ProjectInfoResponse>> getProjectInfo(@PathVariable String codePrefix) {
     ProjectInfoResponse response = projectService.getProjectInfo(codePrefix);
@@ -59,36 +61,35 @@ public class ProjectController {
         .body(ApiResponse.success(HttpStatus.OK, "Project information retrieved.", response));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @RequireActiveProject
   @PatchMapping("/{codePrefix}")
   public ResponseEntity<ApiResponse<ProjectInfoResponse>> updateProject(
       @PathVariable String codePrefix,
-      @Valid @RequestBody UpdateProjectRequest request,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    ProjectInfoResponse response = projectService.updateProject(codePrefix, request, userPrincipal.getId());
+      @Valid @RequestBody UpdateProjectRequest request) {
+    ProjectInfoResponse response = projectService.updateProject(codePrefix, request);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Project information updated.", response));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @RequireActiveProject
   @DeleteMapping("/{codePrefix}")
-  public ResponseEntity<ApiResponse<Void>> archiveProject(
-      @PathVariable String codePrefix,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    projectService.archiveProject(codePrefix, userPrincipal.getId());
+  public ResponseEntity<ApiResponse<Void>> archiveProject(@PathVariable String codePrefix) {
+    projectService.archiveProject(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Project has been archived."));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @PostMapping("/{codePrefix}/unarchive")
-  public ResponseEntity<ApiResponse<ProjectInfoResponse>> unarchiveProject(
-      @PathVariable String codePrefix,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    ProjectInfoResponse response = projectService.unarchiveProject(codePrefix, userPrincipal.getId());
+  public ResponseEntity<ApiResponse<ProjectInfoResponse>> unarchiveProject(@PathVariable String codePrefix) {
+    ProjectInfoResponse response = projectService.unarchiveProject(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Project has been unarchived.", response));
   }
 
+  @PreAuthorize("@projectAuth.isMember(#codePrefix, principal.id)")
   @GetMapping("/{codePrefix}/members")
   public ResponseEntity<ApiResponse<List<ProjectMemberResponse>>> getProjectMembers(@PathVariable String codePrefix) {
     List<ProjectMemberResponse> response = projectService.getProjectMembers(codePrefix);

@@ -79,14 +79,14 @@ class TicketStatusControllerTest {
     TicketStatusResponse status1 = new TicketStatusResponse(id1, "TODO", 0, false, "#64748B", 2L);
     TicketStatusResponse status2 = new TicketStatusResponse(id2, "IN REVIEW", 1, false, "#F59E0B", 0L);
 
-    when(ticketStatusService.getStatuses("TF", userId)).thenReturn(List.of(status1));
-    when(ticketStatusService.createStatus(eq("TF"), eq(userId), any(CreateTicketStatusRequest.class)))
+    when(ticketStatusService.getStatuses("TF")).thenReturn(List.of(status1));
+    when(ticketStatusService.createStatus(eq("TF"), any(CreateTicketStatusRequest.class)))
         .thenReturn(status2);
-    when(ticketStatusService.updateStatus(eq("TF"), eq(id2), eq(userId), any(UpdateTicketStatusRequest.class)))
+    when(ticketStatusService.updateStatus(eq("TF"), eq(id2), any(UpdateTicketStatusRequest.class)))
         .thenReturn(new TicketStatusResponse(id2, "QA", 1, false, "#9333EA", 0L));
-    when(ticketStatusService.reorderStatuses(eq("TF"), eq(userId), any(ReorderTicketStatusesRequest.class)))
+    when(ticketStatusService.reorderStatuses(eq("TF"), any(ReorderTicketStatusesRequest.class)))
         .thenReturn(List.of(status2, status1));
-    doNothing().when(ticketStatusService).deleteStatus("TF", id1, id2, userId);
+    doNothing().when(ticketStatusService).deleteStatus("TF", id1, id2);
 
     mockMvc.perform(get("/api/projects/TF/statuses"))
         .andExpect(status().isOk())

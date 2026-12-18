@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -27,12 +28,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
+import { handleApiFormError } from "@/lib/api/errors";
+import type { TicketStatusResponse } from "@/lib/api/generated";
 import {
-  createTicketStatus,
-  updateTicketStatus,
-  type ApiResponseVoid,
-  type TicketStatusResponse,
-} from "@/lib/api/generated";
+  createTicketStatusMutation,
+  getTicketStatusesQueryKey,
+  updateTicketStatusMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 
 const DEFAULT_COLOR_HEX = "#64748B";
 const HEX_REGEX = /^#[0-9A-Fa-f]{6}$/;
@@ -57,7 +59,7 @@ interface WorkflowStatusDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   status: TicketStatusResponse | null;
-  onSaved: () => void | Promise<void>;
+  onSaved?: () => void | Promise<void>;
 }
 
 export default function WorkflowStatusDialog({
@@ -67,7 +69,7 @@ export default function WorkflowStatusDialog({
   status,
   onSaved,
 }: WorkflowStatusDialogProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const queryClient = useQueryClient();
   const isEditing = status !== null;
 
   const form = useForm<StatusFormValues>({
@@ -88,49 +90,74 @@ export default function WorkflowStatusDialog({
     });
   }, [open, status, form]);
 
+  const invalidateStatuses = () =>
+    queryClient.invalidateQueries({
+      queryKey: getTicketStatusesQueryKey({
+        client: apiClient,
+        path: { codePrefix },
+      }),
+    });
+
+  const createMutate = useMutation({
+    ...createTicketStatusMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      await invalidateStatuses();
+      toast.success(data?.message ?? "Workflow status created.");
+      onOpenChange(false);
+      await onSaved?.();
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to save workflow stage.",
+      );
+    },
+  });
+
+  const updateMutate = useMutation({
+    ...updateTicketStatusMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      await invalidateStatuses();
+      toast.success(data?.message ?? "Workflow status updated.");
+      onOpenChange(false);
+      await onSaved?.();
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to save workflow stage.",
+      );
+    },
+  });
+
+  const isSubmitting = createMutate.isPending || updateMutate.isPending;
   const watchedName = form.watch("name");
   const watchedColor = form.watch("colorHex");
   const previewHex = HEX_REGEX.test(watchedColor)
     ? watchedColor.toUpperCase()
     : DEFAULT_COLOR_HEX;
 
-  async function onSubmit(values: StatusFormValues) {
-    setIsSubmitting(true);
+  function onSubmit(values: StatusFormValues) {
     const payload = {
       name: values.name.trim(),
       colorHex: values.colorHex.trim().toUpperCase(),
       isDone: values.isDone,
     };
 
-    try {
-      const { data, error } = isEditing
-        ? await updateTicketStatus({
-            client: apiClient,
-            path: { codePrefix, statusId: status.id },
-            body: payload,
-          })
-        : await createTicketStatus({
-            client: apiClient,
-            path: { codePrefix },
-            body: payload,
-          });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to save workflow stage.");
-        return;
-      }
-
-      toast.success(
-        data?.message ??
-          (isEditing ? "Workflow status updated." : "Workflow status created."),
-      );
-      onOpenChange(false);
-      await onSaved();
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+    if (isEditing) {
+      updateMutate.mutate({
+        path: { codePrefix, statusId: status.id },
+        body: payload,
+      });
+    } else {
+      createMutate.mutate({
+        path: { codePrefix },
+        body: payload,
+      });
     }
   }
 

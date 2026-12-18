@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { zLoginRequest } from "@/lib/api/generated/zod.gen";
-import { login } from "@/lib/api/generated";
+import { loginMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
 
@@ -47,7 +47,6 @@ export default function LoginForm({
   defaultEmail = "",
   redirectTo = "/dashboard",
 }: LoginFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
   const form = useForm<LoginFormValues>({
@@ -58,28 +57,25 @@ export default function LoginForm({
     },
   });
 
-  async function onSubmit(values: LoginFormValues) {
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await login({
-        client: apiClient,
-        body: values,
-      });
-
-      if (error) {
-        handleApiFormError(error, values, form.setError, "Login failed");
-        return;
-      }
-
+  const loginMutate = useMutation({
+    ...loginMutation({ client: apiClient }),
+    onSuccess: (data) => {
       toast.success(data?.message ?? "Login success.");
       onSuccess?.();
       router.replace(redirectTo);
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    onError: (error, variables) => {
+      handleApiFormError(
+        error,
+        variables.body,
+        form.setError,
+        "Login failed",
+      );
+    },
+  });
+
+  function onSubmit(values: LoginFormValues) {
+    loginMutate.mutate({ body: values });
   }
 
   return (
@@ -127,8 +123,12 @@ export default function LoginForm({
                 Forgot password?
               </Link>
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={loginMutate.isPending}
+            >
+              {loginMutate.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Logging in...

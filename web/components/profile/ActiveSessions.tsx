@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { Laptop, Loader2, Smartphone } from "lucide-react";
@@ -8,107 +9,72 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiClient, clearAccessToken } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
 import {
-  getActiveSessions,
-  revokeAllSessions,
-  revokeSession,
-  type ActiveSessionResponse,
-  type ApiResponseVoid,
-} from "@/lib/api/generated";
+  getActiveSessionsOptions,
+  getActiveSessionsQueryKey,
+  revokeAllSessionsMutation,
+  revokeSessionMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 
 export default function ActiveSessions() {
   const router = useRouter();
-  const [sessions, setSessions] = useState<ActiveSessionResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [isRevokingAll, setIsRevokingAll] = useState(false);
+
+  const { data, isPending, isError, error } = useQuery(
+    getActiveSessionsOptions({ client: apiClient }),
+  );
 
   useEffect(() => {
-    let active = true;
-
-    async function fetchSessions() {
-      try {
-        const { data, error } = await getActiveSessions({ client: apiClient });
-        if (!active) return;
-
-        if (error) {
-          const apiError = error as Partial<ApiResponseVoid> | undefined;
-          toast.error(apiError?.message ?? "Failed to load active sessions.");
-          return;
-        }
-
-        setSessions(data?.data ?? []);
-      } catch {
-        if (active) {
-          toast.error("Unable to reach the server. Please try again.");
-        }
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
+    if (isError) {
+      toast.error(
+        getApiErrorMessage(error, "Failed to load active sessions."),
+      );
     }
+  }, [isError, error]);
 
-    void fetchSessions();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function handleRevoke(sessionId: string) {
-    setRevokingId(sessionId);
-
-    try {
-      const { data, error } = await revokeSession({
-        client: apiClient,
-        path: { sessionId },
+  const revokeMutate = useMutation({
+    ...revokeSessionMutation({ client: apiClient }),
+    onMutate: (variables) => {
+      setRevokingId(variables.path.sessionId);
+    },
+    onSuccess: async (resData) => {
+      await queryClient.invalidateQueries({
+        queryKey: getActiveSessionsQueryKey({ client: apiClient }),
       });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to revoke session.");
-        return;
-      }
-
-      setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
-      toast.success(data?.message ?? "Session revoked.");
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
+      toast.success(resData?.message ?? "Session revoked.");
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to revoke session."));
+    },
+    onSettled: () => {
       setRevokingId(null);
-    }
-  }
+    },
+  });
 
-  async function handleRevokeAll() {
-    setIsRevokingAll(true);
-
-    try {
-      const { data, error } = await revokeAllSessions({ client: apiClient });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to revoke all sessions.");
-        return;
-      }
-
-      toast.success(data?.message ?? "All sessions revoked.");
+  const revokeAllMutate = useMutation({
+    ...revokeAllSessionsMutation({ client: apiClient }),
+    onSuccess: (resData) => {
+      toast.success(resData?.message ?? "All sessions revoked.");
       clearAccessToken();
+      queryClient.clear();
       router.replace("/auth");
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsRevokingAll(false);
-    }
-  }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, "Failed to revoke all sessions."));
+    },
+  });
 
-  if (isLoading) {
+  if (isPending) {
     return (
       <div className="flex justify-center py-6">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
     );
   }
+
+  const sessions = data?.data ?? [];
 
   if (sessions.length === 0) {
     return (
@@ -147,8 +113,12 @@ export default function ActiveSessions() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={revokingId === s.sessionId || isRevokingAll}
-                onClick={() => void handleRevoke(s.sessionId)}
+                disabled={
+                  revokingId === s.sessionId || revokeAllMutate.isPending
+                }
+                onClick={() =>
+                  revokeMutate.mutate({ path: { sessionId: s.sessionId } })
+                }
               >
                 {revokingId === s.sessionId ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -165,10 +135,10 @@ export default function ActiveSessions() {
         <Button
           variant="destructive"
           size="sm"
-          disabled={isRevokingAll}
-          onClick={() => void handleRevokeAll()}
+          disabled={revokeAllMutate.isPending}
+          onClick={() => revokeAllMutate.mutate({})}
         >
-          {isRevokingAll ? (
+          {revokeAllMutate.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Revoking...

@@ -15,12 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
-import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectMemberRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ReorderTicketStatusesRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
@@ -37,23 +33,20 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TicketStatusService {
   private final ProjectRepository projectRepo;
-  private final ProjectMemberRepository projectMemberRepo;
   private final TicketStatusRepository ticketStatusRepo;
   private final TicketRepository ticketRepo;
 
   /** Returns all workflow stages for the project ordered by {@code sortOrder}. */
   @Transactional(readOnly = true)
-  public List<TicketStatusResponse> getStatuses(String codePrefix, UUID userId) {
+  public List<TicketStatusResponse> getStatuses(String codePrefix) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectMember(project.getId(), userId);
     return ticketStatusRepo.findAllWithTicketCountByProjectId(project.getId());
   }
 
   /** Creates a new workflow stage appended to the end of the project's board. */
   @Transactional
-  public TicketStatusResponse createStatus(String codePrefix, UUID userId, CreateTicketStatusRequest request) {
+  public TicketStatusResponse createStatus(String codePrefix, CreateTicketStatusRequest request) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     String trimmedName = request.name().trim();
     if (ticketStatusRepo.existsByProjectIdAndNameIgnoreCase(project.getId(), trimmedName)) {
@@ -77,10 +70,8 @@ public class TicketStatusService {
   public TicketStatusResponse updateStatus(
       String codePrefix,
       UUID statusId,
-      UUID userId,
       UpdateTicketStatusRequest request) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     TicketStatus status = ticketStatusRepo.findByIdAndProjectId(statusId, project.getId())
         .orElseThrow(() -> new DataNotFoundException("Ticket status not found."));
@@ -103,10 +94,8 @@ public class TicketStatusService {
   @Transactional
   public List<TicketStatusResponse> reorderStatuses(
       String codePrefix,
-      UUID userId,
       ReorderTicketStatusesRequest request) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     List<TicketStatus> existing = ticketStatusRepo.findAllByProjectIdOrderBySortOrderAsc(project.getId());
     List<UUID> requestedIds = request.statusIds();
@@ -138,9 +127,8 @@ public class TicketStatusService {
    * {@code sortOrder} values.
    */
   @Transactional
-  public void deleteStatus(String codePrefix, UUID statusId, UUID targetStatusId, UUID userId) {
+  public void deleteStatus(String codePrefix, UUID statusId, UUID targetStatusId) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     List<TicketStatus> allStatuses = ticketStatusRepo.findAllByProjectIdOrderBySortOrderAsc(project.getId());
     TicketStatus source = allStatuses.stream()
@@ -185,22 +173,6 @@ public class TicketStatusService {
   private Project findProjectOrThrow(String codePrefix) {
     return projectRepo.findByCodePrefix(codePrefix)
         .orElseThrow(() -> new DataNotFoundException(String.format("Project (%s) not found.", codePrefix)));
-  }
-
-  /** Ensures the caller belongs to the project. */
-  private void requireProjectMember(UUID projectId, UUID userId) {
-    if (!projectMemberRepo.existsByProjectIdAndUserId(projectId, userId)) {
-      throw new ForbiddenException("You are not a member of this project.");
-    }
-  }
-
-  /** Ensures the caller holds the {@code admin} role on the project. */
-  private void requireProjectAdmin(UUID projectId, UUID userId) {
-    ProjectMember member = projectMemberRepo.findByProjectIdAndUserId(projectId, userId)
-        .orElseThrow(() -> new ForbiddenException("Only project admins can manage workflow stages."));
-    if (member.getRole() != ProjectRole.admin) {
-      throw new ForbiddenException("Only project admins can manage workflow stages.");
-    }
   }
 
   private String normalizeColorHex(String colorHex) {

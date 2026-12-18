@@ -21,13 +21,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
+import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
-import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectMemberRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ReorderTicketStatusesRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
@@ -39,53 +36,39 @@ class TicketStatusServiceTest {
   @Mock
   private ProjectRepository projectRepo;
   @Mock
-  private ProjectMemberRepository projectMemberRepo;
-  @Mock
   private TicketStatusRepository ticketStatusRepo;
   @Mock
   private TicketRepository ticketRepo;
 
   private TicketStatusService service;
   private UUID projectId;
-  private UUID userId;
   private Project project;
-  private ProjectMember adminMember;
 
   @BeforeEach
   void setUp() {
-    service = new TicketStatusService(projectRepo, projectMemberRepo, ticketStatusRepo, ticketRepo);
+    service = new TicketStatusService(projectRepo, ticketStatusRepo, ticketRepo);
     projectId = UUID.randomUUID();
-    userId = UUID.randomUUID();
     project = Project.builder().id(projectId).codePrefix("TF").name("Taskflow").build();
-    adminMember = ProjectMember.builder().project(project).role(ProjectRole.admin).build();
   }
 
   @Test
-  void getStatuses_returnsOrderedStatusesForMember() {
+  void getStatuses_returnsOrderedStatusesAndThrowsWhenProjectMissing() {
     List<TicketStatusResponse> expected = List.of(
         new TicketStatusResponse(UUID.randomUUID(), "TODO", 0, false, "#64748B", 2L),
         new TicketStatusResponse(UUID.randomUUID(), "DONE", 1, true, "#0D9488", 1L));
     when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.existsByProjectIdAndUserId(projectId, userId)).thenReturn(true);
     when(ticketStatusRepo.findAllWithTicketCountByProjectId(projectId)).thenReturn(expected);
+    when(projectRepo.findByCodePrefix("MISSING")).thenReturn(Optional.empty());
 
-    List<TicketStatusResponse> result = service.getStatuses("TF", userId);
-
+    List<TicketStatusResponse> result = service.getStatuses("TF");
     assertEquals(expected, result);
-  }
 
-  @Test
-  void getStatuses_throwsForbiddenWhenNotProjectMember() {
-    when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.existsByProjectIdAndUserId(projectId, userId)).thenReturn(false);
-
-    assertThrows(ForbiddenException.class, () -> service.getStatuses("TF", userId));
+    assertThrows(DataNotFoundException.class, () -> service.getStatuses("MISSING"));
   }
 
   @Test
   void createStatus_normalizesHexAndAssignsNextSortOrder() {
     when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(adminMember));
     when(ticketStatusRepo.existsByProjectIdAndNameIgnoreCase(projectId, "IN REVIEW")).thenReturn(false);
     when(ticketStatusRepo.findMaxSortOrderByProjectId(projectId)).thenReturn(2);
     when(ticketStatusRepo.save(any(TicketStatus.class))).thenAnswer(inv -> {
@@ -96,7 +79,6 @@ class TicketStatusServiceTest {
 
     TicketStatusResponse res = service.createStatus(
         "TF",
-        userId,
         new CreateTicketStatusRequest("  IN REVIEW  ", "#f59e0b", false));
 
     assertEquals("IN REVIEW", res.name());
@@ -104,24 +86,11 @@ class TicketStatusServiceTest {
     assertEquals(3, res.sortOrder());
     assertFalse(res.isDone());
     assertEquals(0L, res.ticketCount());
-  }
 
-  @Test
-  void createStatus_rejectsNonAdminAndDuplicateName() {
-    ProjectMember memberRole = ProjectMember.builder().project(project).role(ProjectRole.member).build();
-    when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(memberRole));
-
-    assertThrows(
-        ForbiddenException.class,
-        () -> service.createStatus("TF", userId, new CreateTicketStatusRequest("QA", "#112233", false)));
-
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(adminMember));
     when(ticketStatusRepo.existsByProjectIdAndNameIgnoreCase(projectId, "TODO")).thenReturn(true);
-
     assertThrows(
         DuplicateResourceException.class,
-        () -> service.createStatus("TF", userId, new CreateTicketStatusRequest("TODO", "#112233", false)));
+        () -> service.createStatus("TF", new CreateTicketStatusRequest("TODO", "#112233", false)));
   }
 
   @Test
@@ -137,7 +106,6 @@ class TicketStatusServiceTest {
         .build();
 
     when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(adminMember));
     when(ticketStatusRepo.findByIdAndProjectId(statusId, projectId)).thenReturn(Optional.of(existing));
     when(ticketStatusRepo.existsByProjectIdAndNameIgnoreCaseAndIdNot(projectId, "BACKLOG", statusId))
         .thenReturn(false);
@@ -147,7 +115,6 @@ class TicketStatusServiceTest {
     TicketStatusResponse updated = service.updateStatus(
         "TF",
         statusId,
-        userId,
         new UpdateTicketStatusRequest("BACKLOG", "#9333ea", true));
 
     assertEquals("BACKLOG", updated.name());
@@ -164,16 +131,15 @@ class TicketStatusServiceTest {
     TicketStatus s2 = TicketStatus.builder().id(id2).project(project).name("DONE").sortOrder(1).colorHex("#0D9488").build();
 
     when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(adminMember));
     when(ticketStatusRepo.findAllByProjectIdOrderBySortOrderAsc(projectId)).thenReturn(List.of(s1, s2));
 
     assertThrows(
         BadRequestException.class,
-        () -> service.reorderStatuses("TF", userId, new ReorderTicketStatusesRequest(List.of(id1, id1))));
+        () -> service.reorderStatuses("TF", new ReorderTicketStatusesRequest(List.of(id1, id1))));
 
     assertThrows(
         BadRequestException.class,
-        () -> service.reorderStatuses("TF", userId, new ReorderTicketStatusesRequest(List.of(id1, UUID.randomUUID()))));
+        () -> service.reorderStatuses("TF", new ReorderTicketStatusesRequest(List.of(id1, UUID.randomUUID()))));
 
     List<TicketStatusResponse> expectedAfter = List.of(
         new TicketStatusResponse(id2, "DONE", 0, true, "#0D9488", 0L),
@@ -182,7 +148,6 @@ class TicketStatusServiceTest {
 
     List<TicketStatusResponse> result = service.reorderStatuses(
         "TF",
-        userId,
         new ReorderTicketStatusesRequest(List.of(id2, id1)));
 
     assertEquals(1, s1.getSortOrder());
@@ -199,20 +164,19 @@ class TicketStatusServiceTest {
     TicketStatus s2 = TicketStatus.builder().id(id2).project(project).name("DONE").sortOrder(1).colorHex("#0D9488").build();
 
     when(projectRepo.findByCodePrefix("TF")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, userId)).thenReturn(Optional.of(adminMember));
 
     // Reject deleting the sole status in project
     when(ticketStatusRepo.findAllByProjectIdOrderBySortOrderAsc(projectId)).thenReturn(List.of(s1));
-    assertThrows(BadRequestException.class, () -> service.deleteStatus("TF", id1, null, userId));
+    assertThrows(BadRequestException.class, () -> service.deleteStatus("TF", id1, null));
 
     // Reject deleting when active tickets exist without targetStatusId
     when(ticketStatusRepo.findAllByProjectIdOrderBySortOrderAsc(projectId)).thenReturn(List.of(s1, s2));
     when(ticketRepo.countByTicketStatusId(id1)).thenReturn(3L);
-    assertThrows(BadRequestException.class, () -> service.deleteStatus("TF", id1, null, userId));
+    assertThrows(BadRequestException.class, () -> service.deleteStatus("TF", id1, null));
     verify(ticketRepo, never()).reassignTicketsToStatus(any(), any());
 
     // Delete with active tickets reassigned to target and sortOrder re-normalized
-    service.deleteStatus("TF", id1, id2, userId);
+    service.deleteStatus("TF", id1, id2);
 
     verify(ticketRepo).reassignTicketsToStatus(id1, s2);
     verify(ticketStatusRepo).delete(s1);

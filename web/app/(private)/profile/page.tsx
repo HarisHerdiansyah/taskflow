@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Separator } from "@/components/ui/separator";
@@ -11,49 +12,29 @@ import {
   ActiveSessions,
 } from "@/components/profile";
 import { apiClient } from "@/lib/api/client";
-import {
-  getCurrentUserProfile,
-  type ApiResponseVoid,
-  type UserProfileResponse,
-} from "@/lib/api/generated";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { getCurrentUserProfileOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<UserProfileResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const fetchProfile = useCallback(async () => {
-    try {
-      const { data, error } = await getCurrentUserProfile({
-        client: apiClient,
-      });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to load profile.");
-        return;
-      }
-
-      if (data?.data) {
-        setUser(data.data);
-      }
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const { data, isPending, isError, error } = useQuery(
+    getCurrentUserProfileOptions({ client: apiClient }),
+  );
 
   useEffect(() => {
-    void fetchProfile();
-  }, [fetchProfile]);
+    if (isError) {
+      toast.error(getApiErrorMessage(error, "Failed to load profile."));
+    }
+  }, [isError, error]);
 
-  if (isLoading) {
+  if (isPending) {
     return (
       <div className="flex justify-center py-16">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
+
+  const user = data?.data ?? null;
 
   return (
     <div className="container max-w-4xl py-10 mx-auto px-4">
@@ -65,7 +46,7 @@ export default function ProfilePage() {
             Update your personal details here.
           </p>
           <Separator className="my-4" />
-          <PersonalInfoForm user={user} onUpdated={setUser} />
+          <PersonalInfoForm user={user} />
         </div>
 
         <div>

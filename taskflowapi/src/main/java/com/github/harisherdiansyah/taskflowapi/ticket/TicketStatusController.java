@@ -5,7 +5,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 import com.github.harisherdiansyah.taskflowapi.project.RequireActiveProject;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
@@ -38,61 +37,59 @@ import lombok.RequiredArgsConstructor;
 public class TicketStatusController {
   private final TicketStatusService ticketStatusService;
 
+  @PreAuthorize("@projectAuth.isMember(#codePrefix, principal.id)")
   @GetMapping
   public ResponseEntity<ApiResponse<List<TicketStatusResponse>>> getTicketStatuses(
-      @PathVariable String codePrefix,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    List<TicketStatusResponse> statuses = ticketStatusService.getStatuses(codePrefix, userPrincipal.getId());
+      @PathVariable String codePrefix) {
+    List<TicketStatusResponse> statuses = ticketStatusService.getStatuses(codePrefix);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow statuses retrieved.", statuses));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @RequireActiveProject
   @PostMapping
   public ResponseEntity<ApiResponse<TicketStatusResponse>> createTicketStatus(
       @PathVariable String codePrefix,
-      @Valid @RequestBody CreateTicketStatusRequest request,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    TicketStatusResponse created = ticketStatusService.createStatus(codePrefix, userPrincipal.getId(), request);
+      @Valid @RequestBody CreateTicketStatusRequest request) {
+    TicketStatusResponse created = ticketStatusService.createStatus(codePrefix, request);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.success(HttpStatus.CREATED, "Workflow status created.", created));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @RequireActiveProject
   @PatchMapping("/{statusId}")
   public ResponseEntity<ApiResponse<TicketStatusResponse>> updateTicketStatus(
       @PathVariable String codePrefix,
       @PathVariable UUID statusId,
-      @Valid @RequestBody UpdateTicketStatusRequest request,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+      @Valid @RequestBody UpdateTicketStatusRequest request) {
     TicketStatusResponse updated = ticketStatusService.updateStatus(
         codePrefix,
         statusId,
-        userPrincipal.getId(),
         request);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow status updated.", updated));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @RequireActiveProject
   @PutMapping("/reorder")
   public ResponseEntity<ApiResponse<List<TicketStatusResponse>>> reorderTicketStatuses(
       @PathVariable String codePrefix,
-      @Valid @RequestBody ReorderTicketStatusesRequest request,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+      @Valid @RequestBody ReorderTicketStatusesRequest request) {
     List<TicketStatusResponse> reordered = ticketStatusService.reorderStatuses(
         codePrefix,
-        userPrincipal.getId(),
         request);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow statuses reordered.", reordered));
   }
 
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
   @RequireActiveProject
   @DeleteMapping("/{statusId}")
   public ResponseEntity<ApiResponse<Void>> deleteTicketStatus(
       @PathVariable String codePrefix,
       @PathVariable UUID statusId,
-      @RequestParam(required = false) UUID targetStatusId,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    ticketStatusService.deleteStatus(codePrefix, statusId, targetStatusId, userPrincipal.getId());
+      @RequestParam(required = false) UUID targetStatusId) {
+    ticketStatusService.deleteStatus(codePrefix, statusId, targetStatusId);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Workflow status deleted."));
   }
 }

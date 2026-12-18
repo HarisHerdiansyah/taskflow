@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { zResendVerificationRequest } from "@/lib/api/generated/zod.gen";
-import { resendVerification } from "@/lib/api/generated";
+import { resendVerificationMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
 
@@ -36,8 +36,6 @@ export default function ResendVerificationForm({
   defaultEmail = "",
   onSuccess,
 }: ResendVerificationFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
   const form = useForm<ResendVerificationValues>({
     resolver: zodResolver(resendVerificationSchema),
     defaultValues: {
@@ -46,33 +44,25 @@ export default function ResendVerificationForm({
     },
   });
 
-  async function onSubmit(values: ResendVerificationValues) {
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await resendVerification({
-        client: apiClient,
-        body: values,
-      });
-
-      if (error) {
-        handleApiFormError(
-          error,
-          values,
-          form.setError,
-          "Failed to resend verification email",
-        );
-        return;
-      }
-
+  const resendMutate = useMutation({
+    ...resendVerificationMutation({ client: apiClient }),
+    onSuccess: (data, variables) => {
       toast.success(data?.message ?? "Verification email sent.");
-      form.reset({ email: values.email, password: "" });
+      form.reset({ email: variables.body.email, password: "" });
       onSuccess?.();
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    onError: (error, variables) => {
+      handleApiFormError(
+        error,
+        variables.body,
+        form.setError,
+        "Failed to resend verification email",
+      );
+    },
+  });
+
+  function onSubmit(values: ResendVerificationValues) {
+    resendMutate.mutate({ body: values });
   }
 
   return (
@@ -108,8 +98,12 @@ export default function ResendVerificationForm({
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={resendMutate.isPending}
+        >
+          {resendMutate.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Sending verification...

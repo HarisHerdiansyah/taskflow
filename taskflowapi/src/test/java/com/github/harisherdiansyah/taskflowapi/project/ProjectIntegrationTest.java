@@ -57,6 +57,12 @@ class ProjectIntegrationTest {
   @Autowired
   private EntityManager entityManager;
 
+  @Autowired
+  private ProjectRepository projectRepo;
+
+  @Autowired
+  private ProjectMemberRepository projectMemberRepo;
+
   private MockMvc mockMvc;
 
   @BeforeEach
@@ -260,6 +266,63 @@ class ProjectIntegrationTest {
                 new UpdateProjectRequest("Restored Name", "Restored desc", ProjectStatus.done))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("done"));
+
+    // Verify @PreAuthorize("@projectAuth...") role checks end-to-end
+    User secondUser = authRepo.saveAndFlush(User.builder()
+        .username("project_viewer")
+        .email("project_viewer@example.com")
+        .firstName("Budi")
+        .lastName("Member")
+        .password("hashed-password")
+        .build());
+
+    String secondToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(secondUser.getId())
+        .username(secondUser.getUsername())
+        .email(secondUser.getEmail())
+        .build());
+
+    // Non-member receives 403 on project read endpoints
+    mockMvc.perform(get("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(get("/api/projects/ARCH1/statuses")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
+        .andExpect(status().isForbidden());
+
+    // Grant member role -> read endpoints return 200, admin-only mutations return 403
+    Project archProject = projectRepo.findByCodePrefix("ARCH1").orElseThrow();
+    projectMemberRepo.saveAndFlush(ProjectMember.builder()
+        .project(archProject)
+        .user(secondUser)
+        .role(ProjectRole.member)
+        .build());
+
+    mockMvc.perform(get("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(get("/api/projects/ARCH1/statuses")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(patch("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new UpdateProjectRequest("Member Edit", "Denied", ProjectStatus.on_going))))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(delete("/api/projects/ARCH1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(post("/api/projects/ARCH1/statuses")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
+        .andExpect(status().isForbidden());
   }
 }
 

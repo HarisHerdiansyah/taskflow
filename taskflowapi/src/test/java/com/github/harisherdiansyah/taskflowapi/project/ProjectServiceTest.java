@@ -154,9 +154,8 @@ class ProjectServiceTest {
   }
 
   @Test
-  void updateProject_updatesMetadataWhenActiveAdminAndRejectsInvalidStates() {
+  void updateProject_updatesMetadataWhenActiveAndRejectsInvalidStates() {
     UUID projectId = UUID.randomUUID();
-    UUID adminId = UUID.randomUUID();
     Project project = Project.builder()
         .id(projectId)
         .name("Old Name")
@@ -164,16 +163,13 @@ class ProjectServiceTest {
         .description("Old desc")
         .status(ProjectStatus.on_going)
         .build();
-    ProjectMember admin = ProjectMember.builder().project(project).role(ProjectRole.admin).build();
 
     when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, adminId)).thenReturn(Optional.of(admin));
     when(projectRepo.save(project)).thenReturn(project);
 
     ProjectInfoResponse updated = projectService.updateProject(
         "TFC",
-        new UpdateProjectRequest("  New Name ", " New desc ", ProjectStatus.on_hold),
-        adminId);
+        new UpdateProjectRequest("  New Name ", " New desc ", ProjectStatus.on_hold));
 
     assertEquals("New Name", updated.name());
     assertEquals("New desc", updated.description());
@@ -184,19 +180,7 @@ class ProjectServiceTest {
         BadRequestException.class,
         () -> projectService.updateProject(
             "TFC",
-            new UpdateProjectRequest("New Name", "New desc", ProjectStatus.archived),
-            adminId));
-
-    // Non-admin rejected
-    UUID memberId = UUID.randomUUID();
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, memberId))
-        .thenReturn(Optional.of(ProjectMember.builder().project(project).role(ProjectRole.member).build()));
-    assertThrows(
-        ForbiddenException.class,
-        () -> projectService.updateProject(
-            "TFC",
-            new UpdateProjectRequest("New Name", "New desc", ProjectStatus.done),
-            memberId));
+            new UpdateProjectRequest("New Name", "New desc", ProjectStatus.archived)));
 
     // Already archived project rejected
     project.setStatus(ProjectStatus.archived);
@@ -204,14 +188,12 @@ class ProjectServiceTest {
         ForbiddenException.class,
         () -> projectService.updateProject(
             "TFC",
-            new UpdateProjectRequest("New Name", "New desc", ProjectStatus.on_going),
-            adminId));
+            new UpdateProjectRequest("New Name", "New desc", ProjectStatus.on_going)));
   }
 
   @Test
   void archiveAndUnarchiveProject_togglesArchivedStatusWithoutDeletingRow() {
     UUID projectId = UUID.randomUUID();
-    UUID adminId = UUID.randomUUID();
     Project project = Project.builder()
         .id(projectId)
         .name("Taskflow Core")
@@ -219,25 +201,23 @@ class ProjectServiceTest {
         .description("Core backend")
         .status(ProjectStatus.on_going)
         .build();
-    ProjectMember admin = ProjectMember.builder().project(project).role(ProjectRole.admin).build();
 
     when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.findByProjectIdAndUserId(projectId, adminId)).thenReturn(Optional.of(admin));
     when(projectRepo.save(project)).thenReturn(project);
 
     // Unarchive fails while not archived
-    assertThrows(BadRequestException.class, () -> projectService.unarchiveProject("TFC", adminId));
+    assertThrows(BadRequestException.class, () -> projectService.unarchiveProject("TFC"));
 
     // Archive sets status to archived without SQL delete
-    projectService.archiveProject("TFC", adminId);
+    projectService.archiveProject("TFC");
     assertEquals(ProjectStatus.archived, project.getStatus());
     verify(projectRepo, never()).delete(any());
 
     // Archive again throws ForbiddenException
-    assertThrows(ForbiddenException.class, () -> projectService.archiveProject("TFC", adminId));
+    assertThrows(ForbiddenException.class, () -> projectService.archiveProject("TFC"));
 
     // Unarchive restores fallback to on_going
-    ProjectInfoResponse restored = projectService.unarchiveProject("TFC", adminId);
+    ProjectInfoResponse restored = projectService.unarchiveProject("TFC");
     assertEquals(ProjectStatus.on_going, restored.status());
   }
 }

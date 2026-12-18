@@ -74,11 +74,10 @@ public class ProjectService {
     return toProjectInfoResponse(project);
   }
 
-  /** Updates metadata and active status for an unarchived project ({@code admin} only). */
+  /** Updates metadata and active status for an unarchived project. */
   @Transactional
-  public ProjectInfoResponse updateProject(String codePrefix, UpdateProjectRequest request, UUID userId) {
+  public ProjectInfoResponse updateProject(String codePrefix, UpdateProjectRequest request) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     if (project.isArchived()) {
       throw new ForbiddenException(String.format("Project (%s) is archived and cannot be modified.", codePrefix));
@@ -95,11 +94,10 @@ public class ProjectService {
     return toProjectInfoResponse(saved);
   }
 
-  /** Soft-archives a project by updating its status to {@code archived} ({@code admin} only). */
+  /** Soft-archives a project by updating its status to {@code archived}. */
   @Transactional
-  public void archiveProject(String codePrefix, UUID userId) {
+  public void archiveProject(String codePrefix) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     if (project.isArchived()) {
       throw new ForbiddenException(String.format("Project (%s) is already archived.", codePrefix));
@@ -109,11 +107,10 @@ public class ProjectService {
     projectRepo.save(project);
   }
 
-  /** Restores an archived project back to {@code on_going} status ({@code admin} only). */
+  /** Restores an archived project back to {@code on_going} status. */
   @Transactional
-  public ProjectInfoResponse unarchiveProject(String codePrefix, UUID userId) {
+  public ProjectInfoResponse unarchiveProject(String codePrefix) {
     Project project = findProjectOrThrow(codePrefix);
-    requireProjectAdmin(project.getId(), userId);
 
     if (!project.isArchived()) {
       throw new BadRequestException(String.format("Project (%s) is not archived.", codePrefix));
@@ -137,15 +134,6 @@ public class ProjectService {
   private Project findProjectOrThrow(String codePrefix) {
     return projectRepo.findByCodePrefix(codePrefix)
         .orElseThrow(() -> new DataNotFoundException(String.format("Project (%s) not found.", codePrefix)));
-  }
-
-  /** Ensures the user holds the {@code admin} role in the project. */
-  private void requireProjectAdmin(UUID projectId, UUID userId) {
-    ProjectMember member = projectMemberRepo.findByProjectIdAndUserId(projectId, userId)
-        .orElseThrow(() -> new ForbiddenException("Only project admins can modify this project."));
-    if (member.getRole() != ProjectRole.admin) {
-      throw new ForbiddenException("Only project admins can modify this project.");
-    }
   }
 
   private ProjectInfoResponse toProjectInfoResponse(Project project) {

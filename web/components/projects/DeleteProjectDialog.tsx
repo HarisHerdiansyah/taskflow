@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api/client";
-import { archiveProject, type ApiResponseVoid } from "@/lib/api/generated";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import {
+  archiveProjectMutation,
+  getProjectInfoQueryKey,
+  getProjectListQueryKey,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 
 interface DeleteProjectDialogProps {
   projectKey: string;
@@ -28,7 +34,7 @@ export default function DeleteProjectDialog({
 }: DeleteProjectDialogProps) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState("");
-  const [isArchiving, setIsArchiving] = useState(false);
+  const queryClient = useQueryClient();
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -37,30 +43,32 @@ export default function DeleteProjectDialog({
     }
   }
 
-  async function handleArchive() {
-    if (confirm !== projectKey || isArchiving) return;
-
-    setIsArchiving(true);
-    try {
-      const { data, error } = await archiveProject({
-        client: apiClient,
-        path: { codePrefix: projectKey },
-      });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to archive project.");
-        return;
-      }
-
+  const archiveMutate = useMutation({
+    ...archiveProjectMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getProjectInfoQueryKey({
+            client: apiClient,
+            path: { codePrefix: projectKey },
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getProjectListQueryKey({ client: apiClient }),
+        }),
+      ]);
       toast.success(data?.message ?? "Project has been archived.");
       handleOpenChange(false);
       await onArchived?.();
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsArchiving(false);
-    }
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Failed to archive project."));
+    },
+  });
+
+  function handleArchive() {
+    if (confirm !== projectKey || archiveMutate.isPending) return;
+    archiveMutate.mutate({ path: { codePrefix: projectKey } });
   }
 
   return (
@@ -85,24 +93,24 @@ export default function DeleteProjectDialog({
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           placeholder={projectKey}
-          disabled={isArchiving}
+          disabled={archiveMutate.isPending}
         />
         <DialogFooter>
           <Button
             type="button"
             variant="secondary"
             onClick={() => handleOpenChange(false)}
-            disabled={isArchiving}
+            disabled={archiveMutate.isPending}
           >
             Cancel
           </Button>
           <Button
             type="button"
             variant="destructive"
-            disabled={confirm !== projectKey || isArchiving}
-            onClick={() => void handleArchive()}
+            disabled={confirm !== projectKey || archiveMutate.isPending}
+            onClick={handleArchive}
           >
-            {isArchiving ? (
+            {archiveMutate.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Archiving...

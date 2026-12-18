@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -13,34 +14,33 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Kanban, LogOut, User } from "lucide-react";
-import { logout } from "@/lib/api/generated";
-import type { ApiResponseVoid } from "@/lib/api/generated/types.gen";
+import { logoutMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient, clearAccessToken } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
-  const handleLogout = async () => {
-    if (isLoggingOut) return;
-    setIsLoggingOut(true);
-
-    try {
-      const { data, error } = await logout({ client: apiClient });
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Logout failed");
-      } else {
-        toast.success(data?.message ?? "Logged out successfully");
-      }
-    } catch {
-      toast.error("Unable to reach the server. Local session cleared.");
-    } finally {
+  const logoutMutate = useMutation({
+    ...logoutMutation({ client: apiClient }),
+    onSuccess: (data) => {
+      toast.success(data?.message ?? "Logged out successfully");
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Logout failed"));
+    },
+    onSettled: () => {
       clearAccessToken();
-      setIsLoggingOut(false);
+      queryClient.clear();
       router.replace("/auth");
-    }
+    },
+  });
+
+  const handleLogout = () => {
+    if (logoutMutate.isPending) return;
+    logoutMutate.mutate({});
   };
 
   return (
@@ -79,7 +79,7 @@ export default function Navbar() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={handleLogout}
-                disabled={isLoggingOut}
+                disabled={logoutMutate.isPending}
                 className="flex cursor-pointer items-center text-destructive focus:text-destructive"
               >
                 <LogOut className="mr-2 h-4 w-4" />

@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
@@ -15,52 +16,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { verifyEmail } from "@/lib/api/generated";
-import type { ApiResponseVoid } from "@/lib/api/generated/types.gen";
 import { apiClient } from "@/lib/api/client";
-
-type VerificationState =
-  | { status: "verifying" }
-  | { status: "verified" }
-  | { status: "failed"; message: string };
-
-// Deduplicate token verification calls across React StrictMode remounts.
-const verificationRequests = new Map<string, Promise<VerificationState>>();
-
-function verifyTokenOnce(token: string): Promise<VerificationState> {
-  const existing = verificationRequests.get(token);
-  if (existing) {
-    return existing;
-  }
-
-  const request = (async (): Promise<VerificationState> => {
-    try {
-      const { error } = await verifyEmail({
-        client: apiClient,
-        body: { token },
-      });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        return {
-          status: "failed",
-          message:
-            apiError?.message ??
-            "This verification link is invalid or has expired.",
-        };
-      }
-
-      return { status: "verified" };
-    } catch {
-      return {
-        status: "failed",
-        message: "Unable to reach the server. Please try again.",
-      };
-    }
-  })();
-
-  verificationRequests.set(token, request);
-  return request;
-}
+import { getApiErrorMessage } from "@/lib/api/errors";
 
 function VerifyLoadingCard() {
   return (
@@ -127,41 +84,47 @@ function VerifyFailedCard({ message }: { message: string }) {
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
-  const [state, setState] = useState<VerificationState>(() =>
-    token
-      ? { status: "verifying" }
-      : {
-          status: "failed",
-          message:
-            "Verification token is missing. Enter your credentials to request a new link.",
-        },
-  );
 
-  useEffect(() => {
-    if (!token) return;
+  const { isPending, isError, isSuccess, error } = useQuery({
+    queryKey: ["verify-email", token],
+    queryFn: async () => {
+      const { data } = await verifyEmail({
+        client: apiClient,
+        body: { token: token! },
+        throwOnError: true,
+      });
+      return data;
+    },
+    enabled: Boolean(token),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 
-    let active = true;
+  if (!token) {
+    return (
+      <VerifyFailedCard message="Verification token is missing. Enter your credentials to request a new link." />
+    );
+  }
 
-    verifyTokenOnce(token).then((result) => {
-      if (active) {
-        setState(result);
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [token]);
-
-  if (state.status === "verifying") {
+  if (isPending) {
     return <VerifyLoadingCard />;
   }
 
-  if (state.status === "verified") {
+  if (isSuccess) {
     return <VerifySuccessCard />;
   }
 
-  return <VerifyFailedCard message={state.message} />;
+  const message = isError
+    ? getApiErrorMessage(
+        error,
+        "This verification link is invalid or has expired.",
+      )
+    : "This verification link is invalid or has expired.";
+
+  return <VerifyFailedCard message={message} />;
 }
 
 export default function VerifyEmailPage() {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Archive, ArchiveRestore, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -32,15 +33,16 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient, getCurrentUser } from "@/lib/api/client";
+import { getApiErrorMessage, handleApiFormError } from "@/lib/api/errors";
+import type { ProjectInfoResponse } from "@/lib/api/generated";
 import {
-  getProjectInfo,
-  getProjectMembers,
-  unarchiveProject,
-  updateProject,
-  type ApiResponseVoid,
-  type ProjectInfoResponse,
-  type ProjectMemberResponse,
-} from "@/lib/api/generated";
+  getProjectInfoOptions,
+  getProjectInfoQueryKey,
+  getProjectListQueryKey,
+  getProjectMembersOptions,
+  unarchiveProjectMutation,
+  updateProjectMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 import DeleteProjectDialog from "./DeleteProjectDialog";
 
 type ProjectStatus = ProjectInfoResponse["status"];
@@ -64,16 +66,22 @@ interface ProjectDetailFormProps {
 export default function ProjectDetailForm({
   codePrefix,
 }: ProjectDetailFormProps) {
-  const [members, setMembers] = useState<ProjectMemberResponse[]>([]);
-  const [savedInfo, setSavedInfo] = useState<ProjectFormValues | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isUnarchiving, setIsUnarchiving] = useState(false);
+  const queryClient = useQueryClient();
 
   const projectStatusList = useMemo<ProjectStatus[]>(
     () => ["on_going", "on_hold", "done"],
     [],
   );
+
+  const infoQuery = useQuery(
+    getProjectInfoOptions({ client: apiClient, path: { codePrefix } }),
+  );
+  const membersQuery = useQuery(
+    getProjectMembersOptions({ client: apiClient, path: { codePrefix } }),
+  );
+
+  const savedInfo = infoQuery.data?.data ?? null;
+  const members = membersQuery.data?.data ?? [];
 
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
@@ -89,94 +97,86 @@ export default function ProjectDetailForm({
     },
   });
 
-  const fetchProjectData = useCallback(async () => {
-    try {
-      const [infoRes, membersRes] = await Promise.all([
-        getProjectInfo({ client: apiClient, path: { codePrefix } }),
-        getProjectMembers({ client: apiClient, path: { codePrefix } }),
-      ]);
-
-      if (infoRes.error) {
-        const apiError = infoRes.error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to fetch project info.");
-      } else if (infoRes.data?.data) {
-        setSavedInfo(infoRes.data.data);
-        form.reset(infoRes.data.data);
-      }
-
-      if (!membersRes.error && membersRes.data?.data) {
-        setMembers(membersRes.data.data);
-      }
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    if (savedInfo) {
+      form.reset(savedInfo);
     }
-  }, [codePrefix, form]);
+  }, [savedInfo, form]);
 
   useEffect(() => {
-    void fetchProjectData();
-  }, [fetchProjectData]);
+    if (infoQuery.isError) {
+      toast.error(
+        getApiErrorMessage(infoQuery.error, "Failed to fetch project info."),
+      );
+    }
+  }, [infoQuery.isError, infoQuery.error]);
 
-  async function onSubmit(values: ProjectFormValues) {
-    if (!isAdmin || isArchived || values.status === "archived") return;
+  const invalidateProjectQueries = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: getProjectInfoQueryKey({
+          client: apiClient,
+          path: { codePrefix },
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getProjectListQueryKey({ client: apiClient }),
+      }),
+    ]);
 
-    setIsSubmitting(true);
-    try {
-      const { data, error } = await updateProject({
-        client: apiClient,
-        path: { codePrefix },
-        body: {
-          name: values.name.trim(),
-          description: values.description.trim(),
-          status: values.status,
-        },
-      });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to update project.");
-        return;
-      }
-
+  const updateMutate = useMutation({
+    ...updateProjectMutation({ client: apiClient }),
+    onSuccess: async (data) => {
       if (data?.data) {
-        setSavedInfo(data.data);
         form.reset(data.data);
       }
+      await invalidateProjectQueries();
       toast.success(data?.message ?? "Project information updated.");
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to update project.",
+      );
+    },
+  });
 
-  async function handleUnarchive() {
-    if (!isAdmin || !isArchived || isUnarchiving) return;
-
-    setIsUnarchiving(true);
-    try {
-      const { data, error } = await unarchiveProject({
-        client: apiClient,
-        path: { codePrefix },
-      });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to unarchive project.");
-        return;
+  const unarchiveMutate = useMutation({
+    ...unarchiveProjectMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      if (data?.data) {
+        form.reset(data.data);
       }
-
+      await invalidateProjectQueries();
       toast.success(data?.message ?? "Project has been unarchived.");
-      await fetchProjectData();
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsUnarchiving(false);
-    }
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Failed to unarchive project."));
+    },
+  });
+
+  function onSubmit(values: ProjectFormValues) {
+    if (!isAdmin || isArchived || values.status === "archived") return;
+
+    updateMutate.mutate({
+      path: { codePrefix },
+      body: {
+        name: values.name.trim(),
+        description: values.description.trim(),
+        status: values.status,
+      },
+    });
   }
 
-  const inputsDisabled = !isAdmin || isArchived || isSubmitting || isLoading;
+  function handleUnarchive() {
+    if (!isAdmin || !isArchived || unarchiveMutate.isPending) return;
+    unarchiveMutate.mutate({ path: { codePrefix } });
+  }
+
+  const inputsDisabled =
+    !isAdmin || isArchived || updateMutate.isPending || infoQuery.isPending;
 
   return (
     <Card>
@@ -276,10 +276,10 @@ export default function ProjectDetailForm({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={isUnarchiving}
-                    onClick={() => void handleUnarchive()}
+                    disabled={unarchiveMutate.isPending}
+                    onClick={handleUnarchive}
                   >
-                    {isUnarchiving ? (
+                    {unarchiveMutate.isPending ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         Unarchiving...
@@ -292,10 +292,7 @@ export default function ProjectDetailForm({
                     )}
                   </Button>
                 ) : (
-                  <DeleteProjectDialog
-                    projectKey={codePrefix}
-                    onArchived={fetchProjectData}
-                  />
+                  <DeleteProjectDialog projectKey={codePrefix} />
                 )
               ) : (
                 <span className="text-sm text-muted-foreground">
@@ -316,7 +313,7 @@ export default function ProjectDetailForm({
                 type="submit"
                 disabled={inputsDisabled || !form.formState.isDirty}
               >
-                {isSubmitting ? (
+                {updateMutate.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Saving...

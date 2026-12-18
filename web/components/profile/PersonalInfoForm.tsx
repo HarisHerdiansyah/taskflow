@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -21,10 +22,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
+import type { UserProfileResponse } from "@/lib/api/generated";
 import {
-  updateProfile,
-  type UserProfileResponse,
-} from "@/lib/api/generated";
+  getCurrentUserProfileQueryKey,
+  updateProfileMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 import { zUpdateProfileRequest } from "@/lib/api/generated/zod.gen";
 
 const updateProfileSchema = zUpdateProfileRequest.extend({
@@ -49,14 +51,10 @@ type PersonalInfoValues = z.infer<typeof updateProfileSchema>;
 
 interface PersonalInfoFormProps {
   user: UserProfileResponse | null;
-  onUpdated: (user: UserProfileResponse) => void;
 }
 
-export default function PersonalInfoForm({
-  user,
-  onUpdated,
-}: PersonalInfoFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
+export default function PersonalInfoForm({ user }: PersonalInfoFormProps) {
+  const queryClient = useQueryClient();
 
   const form = useForm<PersonalInfoValues>({
     resolver: zodResolver(updateProfileSchema),
@@ -77,35 +75,26 @@ export default function PersonalInfoForm({
     }
   }, [user, form]);
 
-  async function onSubmit(values: PersonalInfoValues) {
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await updateProfile({
-        client: apiClient,
-        body: values,
+  const updateMutate = useMutation({
+    ...updateProfileMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
+        queryKey: getCurrentUserProfileQueryKey({ client: apiClient }),
       });
-
-      if (error) {
-        handleApiFormError(
-          error,
-          values,
-          form.setError,
-          "Failed to update profile",
-        );
-        return;
-      }
-
-      if (data?.data) {
-        onUpdated(data.data);
-      }
-
       toast.success(data?.message ?? "Profile updated.");
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    onError: (error, variables) => {
+      handleApiFormError(
+        error,
+        variables.body,
+        form.setError,
+        "Failed to update profile",
+      );
+    },
+  });
+
+  function onSubmit(values: PersonalInfoValues) {
+    updateMutate.mutate({ body: values });
   }
 
   return (
@@ -173,8 +162,11 @@ export default function PersonalInfoForm({
             </div>
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={isLoading || !user}>
-                {isLoading ? (
+              <Button
+                type="submit"
+                disabled={updateMutate.isPending || !user}
+              >
+                {updateMutate.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Saving...

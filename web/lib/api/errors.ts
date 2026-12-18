@@ -3,6 +3,21 @@ import { toast } from "sonner";
 import type { ApiResponseVoid } from "./generated/types.gen";
 
 /**
+ * Extracts a user-friendly error message from an API error or network failure.
+ */
+export function getApiErrorMessage(
+  error: unknown,
+  fallbackMessage: string,
+): string {
+  if (error instanceof TypeError) {
+    return "Unable to reach the server. Please try again.";
+  }
+
+  const apiError = error as Partial<ApiResponseVoid> | undefined;
+  return apiError?.message ?? fallbackMessage;
+}
+
+/**
  * Maps backend field validation errors onto React Hook Form fields and displays
  * the response error message in a toast notification.
  */
@@ -22,6 +37,5 @@ export function handleApiFormError<TFieldValues extends FieldValues>(
     }
   }
 
-  toast.error(apiError?.message ?? fallbackMessage);
+  toast.error(getApiErrorMessage(error, fallbackMessage));
 }
-

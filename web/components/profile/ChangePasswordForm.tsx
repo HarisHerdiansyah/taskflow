@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -21,7 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { apiClient, clearAccessToken } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
-import { changePassword } from "@/lib/api/generated";
+import { changePasswordMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { zChangePasswordRequest } from "@/lib/api/generated/zod.gen";
 
 const passwordSchema = zChangePasswordRequest
@@ -49,7 +49,7 @@ type PasswordValues = z.infer<typeof passwordSchema>;
 
 export default function ChangePasswordForm() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(false);
+  const queryClient = useQueryClient();
 
   const form = useForm<PasswordValues>({
     resolver: zodResolver(passwordSchema),
@@ -60,38 +60,33 @@ export default function ChangePasswordForm() {
     },
   });
 
-  async function onSubmit(values: PasswordValues) {
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await changePassword({
-        client: apiClient,
-        body: {
-          currentPassword: values.currentPassword,
-          newPassword: values.newPassword,
-        },
-      });
-
-      if (error) {
-        handleApiFormError(
-          error,
-          values,
-          form.setError,
-          "Failed to change password",
-        );
-        return;
-      }
-
+  const changePwdMutate = useMutation({
+    ...changePasswordMutation({ client: apiClient }),
+    onSuccess: (data) => {
       toast.success(
         data?.message ?? "Password updated. Please log in again.",
       );
       clearAccessToken();
+      queryClient.clear();
       router.replace("/auth");
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to change password",
+      );
+    },
+  });
+
+  function onSubmit(values: PasswordValues) {
+    changePwdMutate.mutate({
+      body: {
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+      },
+    });
   }
 
   return (
@@ -147,8 +142,8 @@ export default function ChangePasswordForm() {
             />
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? (
+              <Button type="submit" disabled={changePwdMutate.isPending}>
+                {changePwdMutate.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Updating...

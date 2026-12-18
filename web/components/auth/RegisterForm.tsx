@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -24,7 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { zRegisterRequest } from "@/lib/api/generated/zod.gen";
-import { register } from "@/lib/api/generated";
+import { registerMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
 import { toast } from "sonner";
@@ -59,8 +59,6 @@ export default function RegisterForm({
   onSuccess,
   defaultEmail = "",
 }: RegisterFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
-
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -73,35 +71,34 @@ export default function RegisterForm({
     },
   });
 
-  async function onSubmit(values: RegisterFormValues) {
-    setIsLoading(true);
-
-    try {
-      const { error } = await register({
-        client: apiClient,
-        body: {
-          firstName: values.firstName,
-          lastName: values.lastName,
-          username: values.username,
-          email: values.email,
-          password: values.password,
-        },
-      });
-
-      if (error) {
-        handleApiFormError(error, values, form.setError, "Registration failed");
-        return;
-      }
-
+  const registerMutate = useMutation({
+    ...registerMutation({ client: apiClient }),
+    onSuccess: () => {
       toast.success(
         "Account created! Please check your email to verify your account.",
       );
       onSuccess();
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Registration failed",
+      );
+    },
+  });
+
+  function onSubmit(values: RegisterFormValues) {
+    registerMutate.mutate({
+      body: {
+        firstName: values.firstName,
+        lastName: values.lastName,
+        username: values.username,
+        email: values.email,
+        password: values.password,
+      },
+    });
   }
 
   return (
@@ -195,8 +192,12 @@ export default function RegisterForm({
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={registerMutate.isPending}
+            >
+              {registerMutate.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Creating account...

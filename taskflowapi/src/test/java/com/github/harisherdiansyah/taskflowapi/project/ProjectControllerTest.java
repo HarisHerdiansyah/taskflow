@@ -146,10 +146,10 @@ class ProjectControllerTest {
   @Test
   void updateArchiveAndUnarchiveProject_endpointsWorkAndValidate() throws Exception {
     UpdateProjectRequest validUpdate = new UpdateProjectRequest("Updated Name", "Updated Desc", ProjectStatus.done);
-    when(projectService.updateProject(eq("TFC"), any(UpdateProjectRequest.class), eq(userId)))
+    when(projectService.updateProject(eq("TFC"), any(UpdateProjectRequest.class)))
         .thenReturn(new ProjectInfoResponse("Updated Name", "Updated Desc", ProjectStatus.done));
-    doNothing().when(projectService).archiveProject("TFC", userId);
-    when(projectService.unarchiveProject("TFC", userId))
+    doNothing().when(projectService).archiveProject("TFC");
+    when(projectService.unarchiveProject("TFC"))
         .thenReturn(new ProjectInfoResponse("Updated Name", "Updated Desc", ProjectStatus.on_going));
 
     mockMvc.perform(patch("/api/projects/TFC")

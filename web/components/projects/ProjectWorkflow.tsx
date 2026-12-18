@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -13,16 +14,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { apiClient, getCurrentUser } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import type { TicketStatusResponse } from "@/lib/api/generated";
 import {
-  getProjectInfo,
-  getProjectMembers,
-  getTicketStatuses,
-  reorderTicketStatuses,
-  type ApiResponseVoid,
-  type ProjectInfoResponse,
-  type ProjectMemberResponse,
-  type TicketStatusResponse,
-} from "@/lib/api/generated";
+  getProjectInfoOptions,
+  getProjectMembersOptions,
+  getTicketStatusesOptions,
+  getTicketStatusesQueryKey,
+  reorderTicketStatusesMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 import DeleteStatusDialog from "./DeleteStatusDialog";
 import WorkflowStatusDialog from "./WorkflowStatusDialog";
 
@@ -31,19 +31,53 @@ interface ProjectWorkflowProps {
 }
 
 export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
-  const [statuses, setStatuses] = useState<TicketStatusResponse[]>([]);
-  const [members, setMembers] = useState<ProjectMemberResponse[]>([]);
-  const [projectStatus, setProjectStatus] = useState<
-    ProjectInfoResponse["status"] | null
-  >(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isReordering, setIsReordering] = useState(false);
-
+  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingStatus, setEditingStatus] =
     useState<TicketStatusResponse | null>(null);
   const [deletingStatus, setDeletingStatus] =
     useState<TicketStatusResponse | null>(null);
+
+  const statusesQuery = useQuery(
+    getTicketStatusesOptions({ client: apiClient, path: { codePrefix } }),
+  );
+  const membersQuery = useQuery(
+    getProjectMembersOptions({ client: apiClient, path: { codePrefix } }),
+  );
+  const infoQuery = useQuery(
+    getProjectInfoOptions({ client: apiClient, path: { codePrefix } }),
+  );
+
+  useEffect(() => {
+    if (statusesQuery.isError) {
+      toast.error(
+        getApiErrorMessage(
+          statusesQuery.error,
+          "Failed to load workflow stages.",
+        ),
+      );
+    }
+  }, [statusesQuery.isError, statusesQuery.error]);
+
+  const reorderMutate = useMutation({
+    ...reorderTicketStatusesMutation({ client: apiClient }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(
+        getTicketStatusesQueryKey({ client: apiClient, path: { codePrefix } }),
+        data,
+      );
+      toast.success(data?.message ?? "Workflow order updated.");
+    },
+    onError: (error) => {
+      toast.error(
+        getApiErrorMessage(error, "Failed to reorder workflow stages."),
+      );
+    },
+  });
+
+  const statuses = statusesQuery.data?.data ?? [];
+  const members = membersQuery.data?.data ?? [];
+  const projectStatus = infoQuery.data?.data?.status ?? null;
 
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
@@ -51,42 +85,13 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
   const isArchived = projectStatus === "archived";
   const canManage = isAdmin && !isArchived;
 
-  const fetchWorkflowData = useCallback(async () => {
-    try {
-      const [statusRes, memberRes, infoRes] = await Promise.all([
-        getTicketStatuses({ client: apiClient, path: { codePrefix } }),
-        getProjectMembers({ client: apiClient, path: { codePrefix } }),
-        getProjectInfo({ client: apiClient, path: { codePrefix } }),
-      ]);
-
-      if (statusRes.error) {
-        const apiError = statusRes.error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to load workflow stages.");
-      } else {
-        setStatuses(statusRes.data?.data ?? []);
-      }
-
-      if (!memberRes.error && memberRes.data?.data) {
-        setMembers(memberRes.data.data);
-      }
-
-      if (!infoRes.error && infoRes.data?.data) {
-        setProjectStatus(infoRes.data.data.status);
-      }
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [codePrefix]);
-
-  useEffect(() => {
-    void fetchWorkflowData();
-  }, [fetchWorkflowData]);
-
-  async function handleMove(index: number, direction: -1 | 1) {
+  function handleMove(index: number, direction: -1 | 1) {
     const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= statuses.length || isReordering) {
+    if (
+      targetIndex < 0 ||
+      targetIndex >= statuses.length ||
+      reorderMutate.isPending
+    ) {
       return;
     }
 
@@ -94,29 +99,10 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
     const [moved] = nextStatuses.splice(index, 1);
     nextStatuses.splice(targetIndex, 0, moved);
 
-    setIsReordering(true);
-    try {
-      const { data, error } = await reorderTicketStatuses({
-        client: apiClient,
-        path: { codePrefix },
-        body: { statusIds: nextStatuses.map((s) => s.id) },
-      });
-
-      if (error) {
-        const apiError = error as Partial<ApiResponseVoid> | undefined;
-        toast.error(apiError?.message ?? "Failed to reorder workflow stages.");
-        return;
-      }
-
-      if (data?.data) {
-        setStatuses(data.data);
-      }
-      toast.success(data?.message ?? "Workflow order updated.");
-    } catch {
-      toast.error("Unable to reach server. Please try again.");
-    } finally {
-      setIsReordering(false);
-    }
+    reorderMutate.mutate({
+      path: { codePrefix },
+      body: { statusIds: nextStatuses.map((s) => s.id) },
+    });
   }
 
   function openCreateDialog() {
@@ -149,18 +135,18 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!isLoading && isArchived && (
+        {!statusesQuery.isPending && isArchived && (
           <p className="text-sm text-muted-foreground">
             This project is archived. Workflow stages are read-only.
           </p>
         )}
-        {!isLoading && !isArchived && !isAdmin && (
+        {!statusesQuery.isPending && !isArchived && !isAdmin && (
           <p className="text-sm text-muted-foreground">
             Only project admins can manage workflow stages.
           </p>
         )}
 
-        {isLoading ? (
+        {statusesQuery.isPending ? (
           <div className="flex justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
@@ -183,8 +169,8 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
                         variant="ghost"
                         size="icon"
                         aria-label={`Move ${status.name} up`}
-                        disabled={index === 0 || isReordering}
-                        onClick={() => void handleMove(index, -1)}
+                        disabled={index === 0 || reorderMutate.isPending}
+                        onClick={() => handleMove(index, -1)}
                       >
                         <ArrowUp className="h-4 w-4" />
                       </Button>
@@ -193,8 +179,11 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
                         variant="ghost"
                         size="icon"
                         aria-label={`Move ${status.name} down`}
-                        disabled={index === statuses.length - 1 || isReordering}
-                        onClick={() => void handleMove(index, 1)}
+                        disabled={
+                          index === statuses.length - 1 ||
+                          reorderMutate.isPending
+                        }
+                        onClick={() => handleMove(index, 1)}
                       >
                         <ArrowDown className="h-4 w-4" />
                       </Button>
@@ -254,7 +243,6 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
           open={dialogOpen}
           onOpenChange={setDialogOpen}
           status={editingStatus}
-          onSaved={fetchWorkflowData}
         />
 
         <DeleteStatusDialog
@@ -265,7 +253,6 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
           onOpenChange={(open) => {
             if (!open) setDeletingStatus(null);
           }}
-          onDeleted={fetchWorkflowData}
         />
       </CardContent>
     </Card>

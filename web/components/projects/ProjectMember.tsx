@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -11,18 +14,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { apiClient, getCurrentUser } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import type { ProjectMemberResponse } from "@/lib/api/generated";
+import { getProjectMembersOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import AddMemberDialog from "./AddMemberDialog";
 import DeleteMemberDialog from "./DeleteMemberDialog";
-// import TransferMaintainerDialog from "./TransferMaintainerDialog";
 import LeaveProjectDialog from "./LeaveProjectDialog";
-import { apiClient, getCurrentUser } from "@/lib/api/client";
-import {
-  ApiResponseVoid,
-  getProjectMembers,
-  ProjectMemberResponse,
-} from "@/lib/api/generated";
-import { toast } from "sonner";
-import { format } from "date-fns";
 
 interface ProjectMemberProps {
   codePrefix: string;
@@ -51,42 +49,20 @@ const ROLE_BADGE_CONFIG: Record<
 };
 
 export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
-  const [members, setMembers] = useState<ProjectMemberResponse[]>([]);
+  const { data, isError, error } = useQuery(
+    getProjectMembersOptions({ client: apiClient, path: { codePrefix } }),
+  );
+
+  useEffect(() => {
+    if (isError) {
+      toast.error(getApiErrorMessage(error, "Failed to fetch project members."));
+    }
+  }, [isError, error]);
+
+  const members = data?.data ?? [];
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
   const isMaintainer = me?.role === "admin" || me?.role === "maintainer";
-
-  useEffect(() => {
-    let active = true;
-
-    async function fetchProjectMember() {
-      try {
-        const { data, error } = await getProjectMembers({
-          client: apiClient,
-          path: { codePrefix },
-        });
-
-        if (!active) return;
-        if (error) {
-          const apiError = error as Partial<ApiResponseVoid> | undefined;
-          toast.error(apiError?.message ?? "Failed to fetch project members.");
-          return;
-        }
-
-        if (data?.data) {
-          setMembers(data.data);
-        }
-      } catch {
-        toast.error("Unable to reach server. Please try again.");
-      }
-    }
-
-    void fetchProjectMember();
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   return (
     <Card>
@@ -94,12 +70,6 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
         <div className="flex flex-wrap justify-between items-center gap-2">
           <CardTitle>Team Members</CardTitle>
           <div className="flex flex-wrap gap-2">
-            {/* {isMaintainer && (
-              <TransferMaintainerDialog
-                members={others}
-                onTransferred={transfer}
-              />
-            )} */}
             <LeaveProjectDialog role={me?.role as ProjectRole} />
             {isMaintainer && <AddMemberDialog />}
           </div>

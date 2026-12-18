@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -17,14 +18,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { zForgotPasswordRequest } from "@/lib/api/generated/zod.gen";
-import { forgotPassword } from "@/lib/api/generated";
+import { forgotPasswordMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
 
 type ForgotPasswordValues = z.infer<typeof zForgotPasswordRequest>;
 
 export default function ForgotPasswordForm() {
-  const [isLoading, setIsLoading] = useState(false);
   const [sentEmail, setSentEmail] = useState<string | null>(null);
 
   const form = useForm<ForgotPasswordValues>({
@@ -34,35 +34,27 @@ export default function ForgotPasswordForm() {
     },
   });
 
-  async function onSubmit(values: ForgotPasswordValues) {
-    setIsLoading(true);
-
-    try {
-      const { data, error } = await forgotPassword({
-        client: apiClient,
-        body: values,
-      });
-
-      if (error) {
-        handleApiFormError(
-          error,
-          values,
-          form.setError,
-          "Failed to request password reset",
-        );
-        return;
-      }
-
+  const forgotMutate = useMutation({
+    ...forgotPasswordMutation({ client: apiClient }),
+    onSuccess: (data, variables) => {
       toast.success(
         data?.message ??
           "If the email is registered, a password reset link has been sent.",
       );
-      setSentEmail(values.email);
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+      setSentEmail(variables.body.email);
+    },
+    onError: (error, variables) => {
+      handleApiFormError(
+        error,
+        variables.body,
+        form.setError,
+        "Failed to request password reset",
+      );
+    },
+  });
+
+  function onSubmit(values: ForgotPasswordValues) {
+    forgotMutate.mutate({ body: values });
   }
 
   if (sentEmail) {
@@ -107,8 +99,12 @@ export default function ForgotPasswordForm() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={forgotMutate.isPending}
+        >
+          {forgotMutate.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Sending reset link...

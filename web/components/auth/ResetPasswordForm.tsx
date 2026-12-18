@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { zResetPasswordRequest } from "@/lib/api/generated/zod.gen";
-import { resetPassword } from "@/lib/api/generated";
+import { resetPasswordMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError } from "@/lib/api/errors";
 
@@ -48,7 +49,6 @@ interface ResetPasswordFormProps {
 }
 
 export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
   const [resetDone, setResetDone] = useState(false);
   const [hasTokenError, setHasTokenError] = useState(false);
 
@@ -60,37 +60,31 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     },
   });
 
-  async function onSubmit(values: ResetPasswordValues) {
-    setIsLoading(true);
-    setHasTokenError(false);
-
-    try {
-      const { data, error } = await resetPassword({
-        client: apiClient,
-        body: {
-          token,
-          newPassword: values.newPassword,
-        },
-      });
-
-      if (error) {
-        handleApiFormError(
-          error,
-          values,
-          form.setError,
-          "Failed to reset password",
-        );
-        setHasTokenError(true);
-        return;
-      }
-
+  const resetMutate = useMutation({
+    ...resetPasswordMutation({ client: apiClient }),
+    onSuccess: (data) => {
       toast.success(data?.message ?? "Reset password success.");
       setResetDone(true);
-    } catch {
-      toast.error("Unable to reach the server. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to reset password",
+      );
+      setHasTokenError(true);
+    },
+  });
+
+  function onSubmit(values: ResetPasswordValues) {
+    setHasTokenError(false);
+    resetMutate.mutate({
+      body: {
+        token,
+        newPassword: values.newPassword,
+      },
+    });
   }
 
   if (resetDone) {
@@ -136,8 +130,12 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? (
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={resetMutate.isPending}
+        >
+          {resetMutate.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Resetting password...

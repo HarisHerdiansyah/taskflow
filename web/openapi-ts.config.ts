@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [
     "@hey-api/typescript",
     "@hey-api/sdk",
+    "@tanstack/react-query",
     {
       name: "zod",
       compatibilityVersion: 3,

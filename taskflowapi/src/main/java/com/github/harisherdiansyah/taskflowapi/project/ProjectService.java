@@ -27,6 +27,10 @@ public class ProjectService {
   private final EntityManager entityManager;
   private final ApplicationEventPublisher eventPublisher;
 
+  /**
+   * Creates a new project, assigns the creator as {@code admin}, and publishes a
+   * {@link ProjectCreatedEvent} to initialize default ticket statuses.
+   */
   @Transactional
   public void createProject(NewProjectRequest newProjectRequest, UUID creatorId) {
     String codePrefix = newProjectRequest.codePrefix().trim();
@@ -54,11 +58,13 @@ public class ProjectService {
     eventPublisher.publishEvent(new ProjectCreatedEvent(savedProject.getId()));
   }
 
+  /** Returns aggregated project summaries visible to the authenticated user. */
   @Transactional(readOnly = true)
   public List<ProjectAggregateResponse> getProjectList(UUID userId) {
     return projectRepo.findProjectListAgg(userId);
   }
 
+  /** Returns basic metadata and status for the project matching {@code codePrefix}. */
   @Transactional(readOnly = true)
   public ProjectInfoResponse getProjectInfo(String codePrefix) {
     Project project = projectRepo.findByCodePrefix(codePrefix)
@@ -70,6 +76,7 @@ public class ProjectService {
         project.getStatus());
   }
 
+  /** Returns all members and their roles for the project matching {@code codePrefix}. */
   @Transactional(readOnly = true)
   public List<ProjectMemberResponse> getProjectMembers(String codePrefix) {
     if (!projectRepo.existsByCodePrefix(codePrefix)) {

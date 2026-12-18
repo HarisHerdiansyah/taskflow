@@ -14,6 +14,10 @@ import lombok.RequiredArgsConstructor;
 public class UserPrincipalService implements UserDetailsService {
   private final AuthenticationRepository authRepo;
 
+  /**
+   * Loads the Spring Security {@link UserPrincipal} by email address (used as
+   * the login identifier).
+   */
   @Override
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
     try {

@@ -2,6 +2,9 @@ package com.github.harisherdiansyah.taskflowapi.auth;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -93,7 +96,7 @@ class AuthenticationControllerTest {
         .path("/api/auth")
         .maxAge(Duration.ofDays(7))
         .build();
-    when(authService.login(any(LoginRequest.class)))
+    when(authService.login(any(LoginRequest.class), nullable(String.class), anyString()))
         .thenReturn(new LoginResult(new LoginResponse("at-value"), cookie));
 
     mockMvc.perform(post("/api/auth/login")
@@ -112,7 +115,7 @@ class AuthenticationControllerTest {
         .path("/api/auth")
         .maxAge(Duration.ofDays(7))
         .build();
-    when(authService.refresh("old-rt"))
+    when(authService.refresh(eq("old-rt"), nullable(String.class), anyString()))
         .thenReturn(new LoginResult(new LoginResponse("new-at"), cookie));
 
     mockMvc.perform(post("/api/auth/refresh")
@@ -124,7 +127,7 @@ class AuthenticationControllerTest {
 
   @Test
   void refresh_returnsForbiddenWhenSessionInvalid() throws Exception {
-    when(authService.refresh("revoked-rt"))
+    when(authService.refresh(eq("revoked-rt"), nullable(String.class), anyString()))
         .thenThrow(new ForbiddenException("Refresh token session is invalid or expired."));
 
     mockMvc.perform(post("/api/auth/refresh")

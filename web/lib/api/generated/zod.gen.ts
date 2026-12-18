@@ -63,6 +63,56 @@ export const zForgotPasswordRequest = z.object({
     email: z.string().email().min(0).max(100)
 });
 
+export const zUpdateProfileRequest = z.object({
+    firstName: z.string().min(3).max(100),
+    lastName: z.string().min(3).max(100),
+    username: z.string().min(8).max(100)
+});
+
+export const zUserProfileResponse = z.object({
+    id: z.string().uuid(),
+    username: z.string(),
+    email: z.string(),
+    firstName: z.string(),
+    lastName: z.string(),
+    isVerified: z.boolean().optional(),
+    createdAt: z.string().datetime()
+});
+
+export const zApiResponseUserProfileResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zUserProfileResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zChangePasswordRequest = z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8).max(2147483647).regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/)
+});
+
+export const zActiveSessionResponse = z.object({
+    sessionId: z.string(),
+    device: z.string(),
+    ipAddress: z.string(),
+    lastActive: z.string().datetime(),
+    current: z.boolean().optional(),
+    mobile: z.boolean().optional()
+});
+
+export const zApiResponseListActiveSessionResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zActiveSessionResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zProjectAggregateResponse = z.object({
     projectName: z.string(),
     codePrefix: z.string(),
@@ -197,6 +247,35 @@ export const zForgotPasswordBody = zForgotPasswordRequest;
  */
 export const zForgotPasswordResponse = zApiResponseVoid;
 
+/**
+ * OK
+ */
+export const zGetCurrentUserProfileResponse = zApiResponseUserProfileResponse;
+
+export const zUpdateProfileBody = zUpdateProfileRequest;
+
+/**
+ * OK
+ */
+export const zUpdateProfileResponse = zApiResponseUserProfileResponse;
+
+export const zChangePasswordBody = zChangePasswordRequest;
+
+/**
+ * OK
+ */
+export const zChangePasswordResponse = zApiResponseVoid;
+
+/**
+ * OK
+ */
+export const zRevokeAllSessionsResponse = zApiResponseVoid;
+
+/**
+ * OK
+ */
+export const zGetActiveSessionsResponse = zApiResponseListActiveSessionResponse;
+
 export const zGetProjectInfoPath = z.object({
     codePrefix: z.string()
 });
@@ -219,3 +298,12 @@ export const zGetProjectMembersResponse = zApiResponseListProjectMemberResponse;
  * OK
  */
 export const zHealthResponse2 = zHealthResponse;
+
+export const zRevokeSessionPath = z.object({
+    sessionId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zRevokeSessionResponse = zApiResponseVoid;

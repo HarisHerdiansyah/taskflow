@@ -14,7 +14,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.ResponseCookie;
@@ -35,6 +40,7 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationService.LoginResult;
+import com.github.harisherdiansyah.taskflowapi.auth.dto.ActiveSessionResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ForgotPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.LoginRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.RegisterRequest;
@@ -42,6 +48,7 @@ import com.github.harisherdiansyah.taskflowapi.auth.dto.ResendVerificationReques
 import com.github.harisherdiansyah.taskflowapi.auth.dto.ResetPasswordRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.dto.VerifyEmailRequest;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
+import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.service.EmailService;
@@ -55,7 +62,8 @@ class AuthenticationServiceTest {
   private static final String JWT_SECRET = "test-secret-key-that-is-definitely-at-least-32-bytes";
   private static final long ACCESS_EXP_MS = 900_000L;
   private static final long REFRESH_EXP_MS = 604_800_000L;
-  private static final long EMAIL_VERIFICATION_EXP_MS = 900_000L;
+  private static final long EMAIL_TOKEN_EXP_MS = 900_000L;
+  private static final long RESEND_COOLDOWN_MS = 60_000L;
   private static final String FRONTEND_ORIGIN = "http://localhost:3000";
 
   @Mock
@@ -69,6 +77,9 @@ class AuthenticationServiceTest {
 
   @Mock
   private ValueOperations<String, String> valueOperations;
+
+  @Mock
+  private SetOperations<String, String> setOperations;
 
   @Mock
   private AuthenticationManager authenticationManager;
@@ -96,8 +107,10 @@ class AuthenticationServiceTest {
     ReflectionTestUtils.setField(authService, "refreshTokenExpirationMs", REFRESH_EXP_MS);
     ReflectionTestUtils.setField(authService, "cookieSecure", false);
     ReflectionTestUtils.setField(authService, "frontendOrigin", FRONTEND_ORIGIN);
-    ReflectionTestUtils.setField(authService, "emailVerificationExpirationMs", EMAIL_VERIFICATION_EXP_MS);
+    ReflectionTestUtils.setField(authService, "emailTokenExpirationMs", EMAIL_TOKEN_EXP_MS);
+    ReflectionTestUtils.setField(authService, "resendVerificationCooldownMs", RESEND_COOLDOWN_MS);
     lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    lenient().when(redisTemplate.opsForSet()).thenReturn(setOperations);
     lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
       TransactionCallback<?> callback = invocation.getArgument(0);
       return callback.doInTransaction(null);
@@ -135,7 +148,7 @@ class AuthenticationServiceTest {
     verify(valueOperations).set(
         startsWith("verification:"),
         eq(saved.getId().toString()),
-        eq(Duration.ofMillis(EMAIL_VERIFICATION_EXP_MS)));
+        eq(Duration.ofMillis(EMAIL_TOKEN_EXP_MS)));
     verify(emailService).sendEmail(any(SendEmailDTO.class));
   }
 
@@ -180,7 +193,11 @@ class AuthenticationServiceTest {
     assertEquals(Duration.ofMillis(REFRESH_EXP_MS), cookie.getMaxAge());
 
     String rtJti = jwtUtil.parseRefreshToken(cookie.getValue()).getId();
-    verify(valueOperations).set("auth:" + rtJti, "1", Duration.ofMillis(REFRESH_EXP_MS));
+    verify(valueOperations).set(
+        eq("auth:" + rtJti),
+        startsWith(userId.toString() + "\n"),
+        eq(Duration.ofMillis(REFRESH_EXP_MS)));
+    verify(setOperations).add("user-sessions:" + userId, rtJti);
   }
 
   @Test
@@ -199,8 +216,13 @@ class AuthenticationServiceTest {
     LoginResult result = authService.refresh(oldRt);
 
     verify(redisTemplate).delete("auth:" + oldJti);
+    verify(setOperations).remove("user-sessions:" + userId, oldJti);
     String newJti = jwtUtil.parseRefreshToken(result.refreshTokenCookie().getValue()).getId();
-    verify(valueOperations).set("auth:" + newJti, "1", Duration.ofMillis(REFRESH_EXP_MS));
+    verify(valueOperations).set(
+        eq("auth:" + newJti),
+        startsWith(userId.toString() + "\n"),
+        eq(Duration.ofMillis(REFRESH_EXP_MS)));
+    verify(setOperations).add("user-sessions:" + userId, newJti);
     assertNotNull(result.response().accessToken());
     assertEquals(userId, jwtUtil.parseUserId(jwtUtil.parseAccessToken(result.response().accessToken())));
   }
@@ -268,7 +290,7 @@ class AuthenticationServiceTest {
     verify(valueOperations).set(
         startsWith("password-reset:"),
         eq(userId.toString()),
-        eq(Duration.ofMillis(EMAIL_VERIFICATION_EXP_MS)));
+        eq(Duration.ofMillis(EMAIL_TOKEN_EXP_MS)));
     verify(emailService).sendEmail(any(SendEmailDTO.class));
   }
 
@@ -283,7 +305,7 @@ class AuthenticationServiceTest {
   }
 
   @Test
-  void resetPassword_updatesExistingUserPasswordAndDeletesToken() {
+  void resetPassword_updatesExistingUserPasswordDeletesTokenAndRevokesAllSessions() {
     UUID userId = UUID.randomUUID();
     String token = UUID.randomUUID().toString();
     String resetKey = "password-reset:" + token;
@@ -299,12 +321,15 @@ class AuthenticationServiceTest {
     when(valueOperations.get(resetKey)).thenReturn(userId.toString());
     when(authRepo.findById(userId)).thenReturn(Optional.of(existingUser));
     when(passwordEncoder.encode("NewStr0ng!Pass")).thenReturn("new-hash");
+    when(setOperations.members("user-sessions:" + userId)).thenReturn(Set.of("jti-1"));
 
     authService.resetPassword(new ResetPasswordRequest(token, "NewStr0ng!Pass"));
 
     assertEquals("new-hash", existingUser.getPassword());
     verify(authRepo).save(eq(existingUser));
     verify(redisTemplate).delete(resetKey);
+    verify(redisTemplate).delete(List.of("auth:jti-1"));
+    verify(redisTemplate).delete("user-sessions:" + userId);
   }
 
   @Test
@@ -369,14 +394,41 @@ class AuthenticationServiceTest {
 
     when(authRepo.findByEmail("haris@example.com")).thenReturn(Optional.of(user));
     when(passwordEncoder.matches("Str0ng!Pass", "hashed-pass")).thenReturn(true);
+    when(valueOperations.setIfAbsent(
+        "verification-cooldown:" + userId,
+        "1",
+        Duration.ofMillis(RESEND_COOLDOWN_MS))).thenReturn(true);
 
     authService.resendVerification(new ResendVerificationRequest("haris@example.com", "Str0ng!Pass"));
 
     verify(valueOperations).set(
         startsWith("verification:"),
         eq(userId.toString()),
-        eq(Duration.ofMillis(EMAIL_VERIFICATION_EXP_MS)));
+        eq(Duration.ofMillis(EMAIL_TOKEN_EXP_MS)));
     verify(emailService).sendEmail(any(SendEmailDTO.class));
+  }
+
+  @Test
+  void resendVerification_throwsBadRequestWhenCooldownActive() {
+    UUID userId = UUID.randomUUID();
+    User user = User.builder()
+        .id(userId)
+        .email("haris@example.com")
+        .password("hashed-pass")
+        .isVerified(false)
+        .build();
+
+    when(authRepo.findByEmail("haris@example.com")).thenReturn(Optional.of(user));
+    when(passwordEncoder.matches("Str0ng!Pass", "hashed-pass")).thenReturn(true);
+    when(valueOperations.setIfAbsent(
+        "verification-cooldown:" + userId,
+        "1",
+        Duration.ofMillis(RESEND_COOLDOWN_MS))).thenReturn(false);
+
+    assertThrows(
+        BadRequestException.class,
+        () -> authService.resendVerification(new ResendVerificationRequest("haris@example.com", "Str0ng!Pass")));
+    verify(emailService, never()).sendEmail(any());
   }
 
   @Test
@@ -405,5 +457,47 @@ class AuthenticationServiceTest {
         () -> authService.resendVerification(new ResendVerificationRequest("verified@example.com", "Str0ng!Pass")));
 
     verify(emailService, never()).sendEmail(any());
+  }
+
+  @Test
+  void getActiveSessions_returnsActiveMetadataAndPrunesExpiredIds() {
+    UUID userId = UUID.randomUUID();
+    UserPrincipal principal = UserPrincipal.builder()
+        .id(userId)
+        .username("harisdev")
+        .email("haris@example.com")
+        .build();
+    String currentRt = jwtUtil.generateRefreshToken(principal);
+    String currentJti = jwtUtil.parseRefreshToken(currentRt).getId();
+
+    when(setOperations.members("user-sessions:" + userId))
+        .thenReturn(Set.of(currentJti, "other-jti", "expired-jti"));
+    when(valueOperations.get("auth:" + currentJti)).thenReturn(
+        userId + "\nChrome on Linux\n127.0.0.1\n" + OffsetDateTime.now(ZoneOffset.UTC) + "\nfalse");
+    when(valueOperations.get("auth:other-jti")).thenReturn(
+        userId + "\nSafari on iOS\n10.0.0.2\n" + OffsetDateTime.now(ZoneOffset.UTC).minusHours(2) + "\ntrue");
+    when(valueOperations.get("auth:expired-jti")).thenReturn(null);
+
+    List<ActiveSessionResponse> sessions = authService.getActiveSessions(userId, currentRt);
+
+    assertEquals(2, sessions.size());
+    assertTrue(sessions.get(0).current());
+    assertEquals(currentJti, sessions.get(0).sessionId());
+    assertEquals("other-jti", sessions.get(1).sessionId());
+    assertTrue(sessions.get(1).mobile());
+    verify(setOperations).remove("user-sessions:" + userId, "expired-jti");
+  }
+
+  @Test
+  void revokeSession_deletesOwnedSessionAndThrowsWhenNotOwned() {
+    UUID userId = UUID.randomUUID();
+    when(setOperations.isMember("user-sessions:" + userId, "jti-1")).thenReturn(true);
+    when(setOperations.isMember("user-sessions:" + userId, "missing")).thenReturn(false);
+
+    authService.revokeSession(userId, "jti-1");
+
+    verify(redisTemplate).delete("auth:jti-1");
+    verify(setOperations).remove("user-sessions:" + userId, "jti-1");
+    assertThrows(DataNotFoundException.class, () -> authService.revokeSession(userId, "missing"));
   }
 }

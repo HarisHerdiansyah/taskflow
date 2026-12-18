@@ -69,6 +69,60 @@ export type ForgotPasswordRequest = {
     email: string;
 };
 
+export type UpdateProfileRequest = {
+    firstName: string;
+    lastName: string;
+    username: string;
+};
+
+export type ApiResponseUserProfileResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: UserProfileResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type UserProfileResponse = {
+    id: string;
+    username: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    isVerified?: boolean;
+    createdAt: string;
+};
+
+export type ChangePasswordRequest = {
+    currentPassword: string;
+    newPassword: string;
+};
+
+export type ActiveSessionResponse = {
+    sessionId: string;
+    device: string;
+    ipAddress: string;
+    lastActive: string;
+    current?: boolean;
+    mobile?: boolean;
+};
+
+export type ApiResponseListActiveSessionResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<ActiveSessionResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
 export type ApiResponseListProjectAggregateResponse = {
     success: boolean;
     status: number;
@@ -291,6 +345,86 @@ export type ForgotPasswordResponses = {
 
 export type ForgotPasswordResponse = ForgotPasswordResponses[keyof ForgotPasswordResponses];
 
+export type GetCurrentUserProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/users/me';
+};
+
+export type GetCurrentUserProfileResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseUserProfileResponse;
+};
+
+export type GetCurrentUserProfileResponse = GetCurrentUserProfileResponses[keyof GetCurrentUserProfileResponses];
+
+export type UpdateProfileData = {
+    body: UpdateProfileRequest;
+    path?: never;
+    query?: never;
+    url: '/api/users/me';
+};
+
+export type UpdateProfileResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseUserProfileResponse;
+};
+
+export type UpdateProfileResponse = UpdateProfileResponses[keyof UpdateProfileResponses];
+
+export type ChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/users/me/password';
+};
+
+export type ChangePasswordResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type RevokeAllSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/users/me/sessions';
+};
+
+export type RevokeAllSessionsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type RevokeAllSessionsResponse = RevokeAllSessionsResponses[keyof RevokeAllSessionsResponses];
+
+export type GetActiveSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/users/me/sessions';
+};
+
+export type GetActiveSessionsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListActiveSessionResponse;
+};
+
+export type GetActiveSessionsResponse = GetActiveSessionsResponses[keyof GetActiveSessionsResponses];
+
 export type GetProjectInfoData = {
     body?: never;
     path: {
@@ -342,3 +476,21 @@ export type HealthResponses = {
 };
 
 export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type RevokeSessionData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/api/users/me/sessions/{sessionId}';
+};
+
+export type RevokeSessionResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type RevokeSessionResponse = RevokeSessionResponses[keyof RevokeSessionResponses];

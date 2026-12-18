@@ -1,5 +1,6 @@
 package com.github.harisherdiansyah.taskflowapi.common.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -12,14 +13,21 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class EmailService {
+  @Value("${app.mail.from:no-reply@taskflow.local}")
+  private String mailFrom;
+
   private final JavaMailSender mailSender;
 
+  /**
+   * Dispatches an HTML email asynchronously using the configured SMTP sender
+   * address.
+   */
   @Async
   public void sendEmail(SendEmailDTO sendEmailDTO) {
     try {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-      helper.setFrom("noreply@taskflow.com");
+      helper.setFrom(mailFrom);
       helper.setTo(sendEmailDTO.to());
       helper.setSubject(sendEmailDTO.subject());
       helper.setText(sendEmailDTO.content(), true);

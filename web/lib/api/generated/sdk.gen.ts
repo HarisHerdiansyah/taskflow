@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateProjectData, CreateProjectResponses, ForgotPasswordData, ForgotPasswordResponses, GetProjectInfoData, GetProjectInfoResponses, GetProjectListData, GetProjectListResponses, GetProjectMembersData, GetProjectMembersResponses, HealthData, HealthResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ResendVerificationData, ResendVerificationResponses, ResetPasswordData, ResetPasswordResponses, VerifyEmailData, VerifyEmailResponses } from './types.gen';
+import type { ChangePasswordData, ChangePasswordResponses, CreateProjectData, CreateProjectResponses, ForgotPasswordData, ForgotPasswordResponses, GetActiveSessionsData, GetActiveSessionsResponses, GetCurrentUserProfileData, GetCurrentUserProfileResponses, GetProjectInfoData, GetProjectInfoResponses, GetProjectListData, GetProjectListResponses, GetProjectMembersData, GetProjectMembersResponses, HealthData, HealthResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ResendVerificationData, ResendVerificationResponses, ResetPasswordData, ResetPasswordResponses, RevokeAllSessionsData, RevokeAllSessionsResponses, RevokeSessionData, RevokeSessionResponses, UpdateProfileData, UpdateProfileResponses, VerifyEmailData, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -87,8 +87,34 @@ export const forgotPassword = <ThrowOnError extends boolean = false>(options: Op
     }
 });
 
+export const getCurrentUserProfile = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentUserProfileData, ThrowOnError>): RequestResult<GetCurrentUserProfileResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetCurrentUserProfileResponses, unknown, ThrowOnError>({ url: '/api/users/me', ...options });
+
+export const updateProfile = <ThrowOnError extends boolean = false>(options: Options<UpdateProfileData, ThrowOnError>): RequestResult<UpdateProfileResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateProfileResponses, unknown, ThrowOnError>({
+    url: '/api/users/me',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const changePassword = <ThrowOnError extends boolean = false>(options: Options<ChangePasswordData, ThrowOnError>): RequestResult<ChangePasswordResponses, unknown, ThrowOnError> => (options.client ?? client).patch<ChangePasswordResponses, unknown, ThrowOnError>({
+    url: '/api/users/me/password',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const revokeAllSessions = <ThrowOnError extends boolean = false>(options?: Options<RevokeAllSessionsData, ThrowOnError>): RequestResult<RevokeAllSessionsResponses, unknown, ThrowOnError> => (options?.client ?? client).delete<RevokeAllSessionsResponses, unknown, ThrowOnError>({ url: '/api/users/me/sessions', ...options });
+
+export const getActiveSessions = <ThrowOnError extends boolean = false>(options?: Options<GetActiveSessionsData, ThrowOnError>): RequestResult<GetActiveSessionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetActiveSessionsResponses, unknown, ThrowOnError>({ url: '/api/users/me/sessions', ...options });
+
 export const getProjectInfo = <ThrowOnError extends boolean = false>(options: Options<GetProjectInfoData, ThrowOnError>): RequestResult<GetProjectInfoResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetProjectInfoResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}', ...options });
 
 export const getProjectMembers = <ThrowOnError extends boolean = false>(options: Options<GetProjectMembersData, ThrowOnError>): RequestResult<GetProjectMembersResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetProjectMembersResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/members', ...options });
 
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({ url: '/api/health', ...options });
+
+export const revokeSession = <ThrowOnError extends boolean = false>(options: Options<RevokeSessionData, ThrowOnError>): RequestResult<RevokeSessionResponses, unknown, ThrowOnError> => (options.client ?? client).delete<RevokeSessionResponses, unknown, ThrowOnError>({ url: '/api/users/me/sessions/{sessionId}', ...options });

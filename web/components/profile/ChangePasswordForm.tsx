@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -16,18 +19,26 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { apiClient, clearAccessToken } from "@/lib/api/client";
+import { handleApiFormError } from "@/lib/api/errors";
+import { changePassword } from "@/lib/api/generated";
+import { zChangePasswordRequest } from "@/lib/api/generated/zod.gen";
 
-const passwordSchema = z
-  .object({
+const passwordSchema = zChangePasswordRequest
+  .extend({
     currentPassword: z
       .string()
       .min(1, { message: "Current password is required" }),
     newPassword: z
       .string()
-      .min(6, { message: "Password must be at least 6 characters" }),
-    confirmPassword: z.string(),
+      .min(8, { message: "Password must be at least 8 characters" })
+      .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s]).{8,}$/, {
+        message:
+          "Password must include uppercase, lowercase, number, and special character",
+      }),
+    confirmPassword: z
+      .string()
+      .min(1, { message: "Please confirm your new password" }),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: "Passwords don't match",
@@ -37,6 +48,7 @@ const passwordSchema = z
 type PasswordValues = z.infer<typeof passwordSchema>;
 
 export default function ChangePasswordForm() {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<PasswordValues>({
@@ -48,22 +60,35 @@ export default function ChangePasswordForm() {
     },
   });
 
-  async function onSubmit(data: PasswordValues) {
+  async function onSubmit(values: PasswordValues) {
     setIsLoading(true);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      console.log("Password change data:", data);
-      form.reset({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
+      const { data, error } = await changePassword({
+        client: apiClient,
+        body: {
+          currentPassword: values.currentPassword,
+          newPassword: values.newPassword,
+        },
       });
 
-      toast("Password updated");
-    } catch (error) {
-      console.error("Failed to change password:", error);
-      toast("Update failed");
+      if (error) {
+        handleApiFormError(
+          error,
+          values,
+          form.setError,
+          "Failed to change password",
+        );
+        return;
+      }
+
+      toast.success(
+        data?.message ?? "Password updated. Please log in again.",
+      );
+      clearAccessToken();
+      router.replace("/auth");
+    } catch {
+      toast.error("Unable to reach the server. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -98,7 +123,9 @@ export default function ChangePasswordForm() {
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
                   <FormDescription>
-                    Password must be at least 6 characters long.
+                    Must be at least 8 characters with uppercase, lowercase,
+                    number, and special character. Changing password signs out
+                    all devices.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

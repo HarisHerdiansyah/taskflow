@@ -17,6 +17,10 @@ public class TicketEventListener {
   private final TicketStatusRepository ticketStatusRepo;
   private final EntityManager entityManager;
 
+  /**
+   * Seeds the default workflow stages ({@code TODO}, {@code IN PROGRESS},
+   * {@code DONE}) whenever a new project is created.
+   */
   @EventListener
   public void onProjectCreated(ProjectCreatedEvent event) {
     Project projectRef = entityManager.getReference(Project.class, event.projectId());

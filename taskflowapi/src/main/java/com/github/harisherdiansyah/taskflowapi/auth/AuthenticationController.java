@@ -20,6 +20,7 @@ import com.github.harisherdiansyah.taskflowapi.auth.dto.VerifyEmailRequest;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 
 import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -41,8 +42,13 @@ public class AuthenticationController {
   }
 
   @PostMapping("/login")
-  public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest loginRequest) {
-    LoginResult result = authService.login(loginRequest);
+  public ResponseEntity<ApiResponse<LoginResponse>> login(
+      @Valid @RequestBody LoginRequest loginRequest,
+      HttpServletRequest request) {
+    LoginResult result = authService.login(
+        loginRequest,
+        request.getHeader(HttpHeaders.USER_AGENT),
+        extractClientIp(request));
     return ResponseEntity.ok()
         .header(HttpHeaders.SET_COOKIE, result.refreshTokenCookie().toString())
         .body(ApiResponse.success(HttpStatus.OK, "Login success.", result.response()));
@@ -50,8 +56,12 @@ public class AuthenticationController {
 
   @PostMapping("/refresh")
   public ResponseEntity<ApiResponse<LoginResponse>> refresh(
-      @CookieValue(name = "refresh_token", defaultValue = "") String rt) {
-    LoginResult result = authService.refresh(rt);
+      @CookieValue(name = "refresh_token", defaultValue = "") String rt,
+      HttpServletRequest request) {
+    LoginResult result = authService.refresh(
+        rt,
+        request.getHeader(HttpHeaders.USER_AGENT),
+        extractClientIp(request));
     return ResponseEntity.ok()
         .header(HttpHeaders.SET_COOKIE, result.refreshTokenCookie().toString())
         .body(ApiResponse.success(HttpStatus.OK, "New token retrieved.", result.response()));
@@ -93,5 +103,14 @@ public class AuthenticationController {
       @Valid @RequestBody ResendVerificationRequest resendVerificationRequest) {
     authService.resendVerification(resendVerificationRequest);
     return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Verification email sent."));
+  }
+
+  /** Extracts the client IP from {@code X-Forwarded-For} or the servlet remote address. */
+  private String extractClientIp(HttpServletRequest request) {
+    String forwardedFor = request.getHeader("X-Forwarded-For");
+    if (forwardedFor != null && !forwardedFor.isBlank()) {
+      return forwardedFor.split(",")[0].trim();
+    }
+    return request.getRemoteAddr();
   }
 }

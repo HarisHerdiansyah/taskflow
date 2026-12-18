@@ -176,5 +176,22 @@ class ProjectControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("on_going"));
   }
+
+  @Test
+  void invitationBoilerplateEndpoints_returnExpectedStatuses() throws Exception {
+    UUID invitationId = UUID.randomUUID();
+
+    mockMvc.perform(get("/api/projects/TFC/invitations"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/projects/TFC/invitations"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(delete("/api/projects/TFC/invitations/" + invitationId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+  }
 }
 

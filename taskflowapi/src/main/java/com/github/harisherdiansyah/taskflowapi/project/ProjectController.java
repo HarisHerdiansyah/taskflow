@@ -1,6 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.project;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -93,5 +94,31 @@ public class ProjectController {
     List<ProjectMemberResponse> response = projectService.getProjectMembers(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Member data retrieved.", response));
+  }
+
+  @PreAuthorize("@projectAuth.hasAnyRole(#codePrefix, principal.id, 'admin', 'maintainer')")
+  @GetMapping("/{codePrefix}/invitations")
+  public ResponseEntity<ApiResponse<Void>> getProjectInvitations(@PathVariable String codePrefix) {
+    // TODO: Return list of project invitations once DTO and service logic are implemented.
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project invitations retrieved."));
+  }
+
+  @PreAuthorize("@projectAuth.hasAnyRoleAndActive(#codePrefix, principal.id, 'admin', 'maintainer')")
+  @PostMapping("/{codePrefix}/invitations")
+  public ResponseEntity<ApiResponse<Void>> inviteProjectMember(@PathVariable String codePrefix) {
+    // TODO: Accept invitation request DTO and delegate invitation creation & email dispatch to service.
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(ApiResponse.success(HttpStatus.CREATED, "Project invitation sent."));
+  }
+
+  @PreAuthorize("@projectAuth.hasAnyRoleAndActive(#codePrefix, principal.id, 'admin', 'maintainer')")
+  @DeleteMapping("/{codePrefix}/invitations/{invitationId}")
+  public ResponseEntity<ApiResponse<Void>> cancelProjectInvitation(
+      @PathVariable String codePrefix,
+      @PathVariable UUID invitationId) {
+    // TODO: Delegate invitation cancellation/revocation to service.
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project invitation cancelled."));
   }
 }

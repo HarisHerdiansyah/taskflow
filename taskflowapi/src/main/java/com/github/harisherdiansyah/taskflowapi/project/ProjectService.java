@@ -67,7 +67,10 @@ public class ProjectService {
     return projectRepo.findProjectListAgg(userId);
   }
 
-  /** Returns basic metadata and status for the project matching {@code codePrefix}. */
+  /**
+   * Returns basic metadata and status for the project matching
+   * {@code codePrefix}.
+   */
   @Transactional(readOnly = true)
   public ProjectInfoResponse getProjectInfo(String codePrefix) {
     Project project = findProjectOrThrow(codePrefix);
@@ -121,7 +124,10 @@ public class ProjectService {
     return toProjectInfoResponse(saved);
   }
 
-  /** Returns all members and their roles for the project matching {@code codePrefix}. */
+  /**
+   * Returns all members and their roles for the project matching
+   * {@code codePrefix}.
+   */
   @Transactional(readOnly = true)
   public List<ProjectMemberResponse> getProjectMembers(String codePrefix) {
     if (!projectRepo.existsByCodePrefix(codePrefix)) {
@@ -130,7 +136,10 @@ public class ProjectService {
     return projectRepo.findProjectMembersByProjectCodePrefix(codePrefix);
   }
 
-  /** Finds a project by {@code codePrefix} or throws {@link DataNotFoundException}. */
+  /**
+   * Finds a project by {@code codePrefix} or throws
+   * {@link DataNotFoundException}.
+   */
   private Project findProjectOrThrow(String codePrefix) {
     return projectRepo.findByCodePrefix(codePrefix)
         .orElseThrow(() -> new DataNotFoundException(String.format("Project (%s) not found.", codePrefix)));

@@ -82,6 +82,20 @@ export const zCreateInvitationRequest = z.object({
     email: z.string().email().min(0).max(100)
 });
 
+export const zAcceptInvitationResponse = z.object({
+    codePrefix: z.string()
+});
+
+export const zApiResponseAcceptInvitationResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zAcceptInvitationResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zVerifyEmailRequest = z.object({
     token: z.string().min(1)
 });
@@ -257,6 +271,25 @@ export const zApiResponseListInvitationResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zInvitationInfoResponse = z.object({
+    projectName: z.string(),
+    inviterName: z.string(),
+    role: z.string(),
+    email: z.string(),
+    token: z.string(),
+    status: z.string()
+});
+
+export const zApiResponseInvitationInfoResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zInvitationInfoResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zHealthResponse = z.object({
     status: z.string()
 });
@@ -332,6 +365,24 @@ export const zInviteProjectMemberPath = z.object({
  * OK
  */
 export const zInviteProjectMemberResponse = zApiResponseVoid;
+
+export const zDeclineInvitationPath = z.object({
+    token: z.string()
+});
+
+/**
+ * OK
+ */
+export const zDeclineInvitationResponse = zApiResponseVoid;
+
+export const zAcceptInvitationPath = z.object({
+    token: z.string()
+});
+
+/**
+ * OK
+ */
+export const zAcceptInvitationResponse2 = zApiResponseAcceptInvitationResponse;
 
 export const zVerifyEmailBody = zVerifyEmailRequest;
 
@@ -477,6 +528,15 @@ export const zGetProjectMembersPath = z.object({
  * OK
  */
 export const zGetProjectMembersResponse = zApiResponseListProjectMemberResponse;
+
+export const zGetInvitationInfoPath = z.object({
+    token: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetInvitationInfoResponse = zApiResponseInvitationInfoResponse;
 
 /**
  * OK

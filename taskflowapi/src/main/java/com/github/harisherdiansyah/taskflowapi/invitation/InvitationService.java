@@ -13,16 +13,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
+import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.service.EmailService;
 import com.github.harisherdiansyah.taskflowapi.common.service.EmailTemplates;
 import com.github.harisherdiansyah.taskflowapi.common.service.SendEmailDTO;
+import com.github.harisherdiansyah.taskflowapi.invitation.dto.AcceptInvitationResponse;
 import com.github.harisherdiansyah.taskflowapi.invitation.dto.CreateInvitationRequest;
+import com.github.harisherdiansyah.taskflowapi.invitation.dto.InvitationInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.invitation.dto.InvitationResponse;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
+import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectMemberRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
+import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 
 import jakarta.persistence.EntityManager;
@@ -85,8 +91,80 @@ public class InvitationService {
   }
 
   /**
+   * Returns public invitation details for {@code token}, including computed
+   * status ({@code Declined}, {@code Active}, or {@code Expired}).
+   */
+  @Transactional(readOnly = true)
+  public InvitationInfoResponse getInvitationInfo(String token) {
+    return invitationRepo.findInvitationInfoByToken(token)
+        .orElseThrow(() -> new DataNotFoundException("Invitation not found."));
+  }
+
+  /**
+   * Accepts an active invitation for the authenticated user, adds them as a
+   * project {@code member}, deletes the invitation row, and returns the
+   * project's {@code codePrefix}.
+   */
+  @Transactional
+  public AcceptInvitationResponse acceptInvitation(String token, UUID userId, String userEmail) {
+    ProjectInvitation invitation = loadAndValidateActionableInvitation(token, userEmail);
+    Project project = invitation.getProject();
+
+    if (project.isArchived()) {
+      throw new ForbiddenException("Project is archived and cannot accept new members.");
+    }
+    if (projectMemberRepo.existsByProjectIdAndUserId(project.getId(), userId)) {
+      throw new DuplicateResourceException("User is already a member of this project.");
+    }
+
+    User userRef = entityManager.getReference(User.class, userId);
+    ProjectMember member = ProjectMember.builder()
+        .project(project)
+        .user(userRef)
+        .role(ProjectRole.member)
+        .build();
+    projectMemberRepo.save(member);
+    invitationRepo.delete(invitation);
+
+    return new AcceptInvitationResponse(project.getCodePrefix());
+  }
+
+  /**
+   * Declines an active invitation for the authenticated user by setting its
+   * status to {@code declined} while retaining the row for admin visibility.
+   */
+  @Transactional
+  public void declineInvitation(String token, String userEmail) {
+    ProjectInvitation invitation = loadAndValidateActionableInvitation(token, userEmail);
+    invitation.setStatus(InvitationStatus.declined);
+    invitationRepo.save(invitation);
+  }
+
+  /**
+   * Loads an invitation by token and verifies that it belongs to
+   * {@code userEmail}, has not been declined, and has not expired.
+   */
+  private ProjectInvitation loadAndValidateActionableInvitation(String token, String userEmail) {
+    ProjectInvitation invitation = invitationRepo.findByInvitationToken(token)
+        .orElseThrow(() -> new DataNotFoundException("Invitation not found."));
+
+    if (!invitation.getEmail().equalsIgnoreCase(userEmail)) {
+      throw new ForbiddenException("This invitation does not belong to your account.");
+    }
+    if (invitation.getStatus() == InvitationStatus.declined) {
+      throw new BadRequestException("Invitation has already been declined.");
+    }
+    if (!invitation.getExpiresAt().isAfter(OffsetDateTime.now(ZoneOffset.UTC))) {
+      throw new BadRequestException("Invitation has expired.");
+    }
+
+    return invitation;
+  }
+
+  /**
    * Persists a new pending invitation row after verifying the target project
-   * exists and the invitee is not already a project member.
+   * exists, the invitee is not already a project member, and no active pending
+   * invitation already exists for the email.
    */
   private InvitationDispatch saveInvitation(
       CreateInvitationRequest invitationRequest, String codePrefix, UUID userId) {
@@ -99,6 +177,11 @@ public class InvitationService {
     }
 
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+    if (invitationRepo.existsByProjectIdAndEmailIgnoreCaseAndStatusAndExpiresAtAfter(
+        project.getId(), normalizedEmail, InvitationStatus.pending, now)) {
+      throw new DuplicateResourceException("An active invitation already exists for this email.");
+    }
+
     User inviterRef = entityManager.getReference(User.class, userId);
     String token = generateInvitationToken();
     ProjectInvitation invitation = ProjectInvitation.builder()

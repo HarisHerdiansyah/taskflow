@@ -87,6 +87,22 @@ export type CreateInvitationRequest = {
     email: string;
 };
 
+export type AcceptInvitationResponse = {
+    codePrefix: string;
+};
+
+export type ApiResponseAcceptInvitationResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: AcceptInvitationResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
 export type VerifyEmailRequest = {
     token: string;
 };
@@ -260,6 +276,27 @@ export type InvitationResponse = {
     status: string;
 };
 
+export type ApiResponseInvitationInfoResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: InvitationInfoResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type InvitationInfoResponse = {
+    projectName: string;
+    inviterName: string;
+    role: string;
+    email: string;
+    token: string;
+    status: string;
+};
+
 export type HealthResponse = {
     status: string;
 };
@@ -403,6 +440,42 @@ export type InviteProjectMemberResponses = {
 };
 
 export type InviteProjectMemberResponse = InviteProjectMemberResponses[keyof InviteProjectMemberResponses];
+
+export type DeclineInvitationData = {
+    body?: never;
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/invitations/{token}/decline';
+};
+
+export type DeclineInvitationResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type DeclineInvitationResponse = DeclineInvitationResponses[keyof DeclineInvitationResponses];
+
+export type AcceptInvitationData = {
+    body?: never;
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/invitations/{token}/accept';
+};
+
+export type AcceptInvitationResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseAcceptInvitationResponse;
+};
+
+export type AcceptInvitationResponse2 = AcceptInvitationResponses[keyof AcceptInvitationResponses];
 
 export type VerifyEmailData = {
     body: VerifyEmailRequest;
@@ -723,6 +796,24 @@ export type GetProjectMembersResponses = {
 };
 
 export type GetProjectMembersResponse = GetProjectMembersResponses[keyof GetProjectMembersResponses];
+
+export type GetInvitationInfoData = {
+    body?: never;
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/api/invitations/{token}';
+};
+
+export type GetInvitationInfoResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseInvitationInfoResponse;
+};
+
+export type GetInvitationInfoResponse = GetInvitationInfoResponses[keyof GetInvitationInfoResponses];
 
 export type HealthData = {
     body?: never;

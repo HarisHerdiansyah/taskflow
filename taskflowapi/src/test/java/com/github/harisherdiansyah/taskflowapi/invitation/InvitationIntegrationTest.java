@@ -215,4 +215,162 @@ class InvitationIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
         .andExpect(status().isOk());
   }
+
+  @Test
+  void tokenInvitationFlow_handlesPublicInfoAcceptDeclineAndDuplicateGuard() throws Exception {
+    User admin = authRepo.saveAndFlush(User.builder()
+        .username("tok_admin")
+        .email("tok_admin@example.com")
+        .firstName("Tok")
+        .lastName("Admin")
+        .password("hashed-password")
+        .build());
+    User invitee = authRepo.saveAndFlush(User.builder()
+        .username("tok_invitee")
+        .email("tok_invitee@example.com")
+        .firstName("Tok")
+        .lastName("Invitee")
+        .password("hashed-password")
+        .build());
+    User stranger = authRepo.saveAndFlush(User.builder()
+        .username("tok_stranger")
+        .email("tok_stranger@example.com")
+        .firstName("Tok")
+        .lastName("Stranger")
+        .password("hashed-password")
+        .build());
+
+    String adminToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(admin.getId())
+        .username(admin.getUsername())
+        .email(admin.getEmail())
+        .build());
+    String inviteeJwt = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(invitee.getId())
+        .username(invitee.getUsername())
+        .email(invitee.getEmail())
+        .build());
+    String strangerJwt = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(stranger.getId())
+        .username(stranger.getUsername())
+        .email(stranger.getEmail())
+        .build());
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new NewProjectRequest("Token Project", "TOK1", "Token flow"))))
+        .andExpect(status().isCreated());
+
+    // Admin invites invitee
+    mockMvc.perform(post("/api/projects/TOK1/invitations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("tok_invitee@example.com"))))
+        .andExpect(status().isCreated());
+
+    // Duplicate active pending invitation is rejected with 409
+    mockMvc.perform(post("/api/projects/TOK1/invitations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("TOK_INVITEE@example.com"))))
+        .andExpect(status().isConflict());
+
+    String acceptToken = invitationRepo.findAll().stream()
+        .filter(inv -> inv.getEmail().equals("tok_invitee@example.com"))
+        .findFirst()
+        .orElseThrow()
+        .getInvitationToken();
+
+    // Unauthenticated GET info is permitted; POST accept/decline require auth
+    mockMvc.perform(get("/api/invitations/" + acceptToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.projectName").value("Token Project"))
+        .andExpect(jsonPath("$.data.inviterName").value("Tok Admin"))
+        .andExpect(jsonPath("$.data.role").value("member"))
+        .andExpect(jsonPath("$.data.email").value("tok_invitee@example.com"))
+        .andExpect(jsonPath("$.data.token").value(acceptToken))
+        .andExpect(jsonPath("$.data.status").value("Active"));
+
+    mockMvc.perform(post("/api/invitations/" + acceptToken + "/accept"))
+        .andExpect(status().isUnauthorized());
+    mockMvc.perform(post("/api/invitations/" + acceptToken + "/decline"))
+        .andExpect(status().isUnauthorized());
+
+    // Different email cannot accept or decline
+    mockMvc.perform(post("/api/invitations/" + acceptToken + "/accept")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + strangerJwt))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(post("/api/invitations/" + acceptToken + "/decline")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + strangerJwt))
+        .andExpect(status().isForbidden());
+
+    // Invitee accepts -> returns codePrefix, gains member access, and invitation row is deleted
+    mockMvc.perform(post("/api/invitations/" + acceptToken + "/accept")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + inviteeJwt))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.codePrefix").value("TOK1"));
+
+    mockMvc.perform(get("/api/projects/TOK1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + inviteeJwt))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(get("/api/invitations/" + acceptToken))
+        .andExpect(status().isNotFound());
+
+    // Second invitation: invitee declines -> row retained as Declined, accept rejected, re-invite allowed
+    mockMvc.perform(post("/api/projects/TOK1/invitations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("tok_stranger@example.com"))))
+        .andExpect(status().isCreated());
+
+    String declineToken = invitationRepo.findAll().stream()
+        .filter(inv -> inv.getEmail().equals("tok_stranger@example.com"))
+        .findFirst()
+        .orElseThrow()
+        .getInvitationToken();
+
+    mockMvc.perform(post("/api/invitations/" + declineToken + "/decline")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + strangerJwt))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(get("/api/invitations/" + declineToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("Declined"));
+
+    mockMvc.perform(get("/api/projects/TOK1/invitations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].status").value("Declined"));
+
+    mockMvc.perform(post("/api/invitations/" + declineToken + "/accept")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + strangerJwt))
+        .andExpect(status().isBadRequest());
+
+    // Re-inviting after declined succeeds
+    mockMvc.perform(post("/api/projects/TOK1/invitations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("tok_stranger@example.com"))))
+        .andExpect(status().isCreated());
+
+    // Expired pending invitation allows re-inviting
+    Project project = projectRepo.findByCodePrefix("TOK1").orElseThrow();
+    invitationRepo.saveAndFlush(ProjectInvitation.builder()
+        .project(project)
+        .email("tok_expired@example.com")
+        .invitationToken("tok-expired-reinvite-123")
+        .invitedBy(admin)
+        .status(InvitationStatus.pending)
+        .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).minusDays(1))
+        .build());
+
+    mockMvc.perform(post("/api/projects/TOK1/invitations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("tok_expired@example.com"))))
+        .andExpect(status().isCreated());
+  }
 }

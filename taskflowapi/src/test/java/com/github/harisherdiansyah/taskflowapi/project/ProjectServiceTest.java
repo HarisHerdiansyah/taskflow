@@ -1,12 +1,9 @@
 package com.github.harisherdiansyah.taskflowapi.project;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,9 +20,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import com.github.harisherdiansyah.taskflowapi.common.event.ProjectCreatedEvent;
 
@@ -33,9 +27,6 @@ import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestExcept
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
-import com.github.harisherdiansyah.taskflowapi.common.service.EmailService;
-import com.github.harisherdiansyah.taskflowapi.common.service.SendEmailDTO;
-import com.github.harisherdiansyah.taskflowapi.project.dto.CreateInvitationRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
@@ -55,19 +46,10 @@ class ProjectServiceTest {
   private ProjectMemberRepository projectMemberRepo;
 
   @Mock
-  private InvitationRepository invitationRepo;
-
-  @Mock
   private EntityManager entityManager;
 
   @Mock
   private ApplicationEventPublisher eventPublisher;
-
-  @Mock
-  private EmailService emailService;
-
-  @Mock
-  private TransactionTemplate transactionTemplate;
 
   private ProjectService projectService;
 
@@ -76,17 +58,8 @@ class ProjectServiceTest {
     projectService = new ProjectService(
         projectRepo,
         projectMemberRepo,
-        invitationRepo,
         entityManager,
-        eventPublisher,
-        emailService,
-        transactionTemplate);
-    ReflectionTestUtils.setField(projectService, "frontendOrigin", "http://localhost:3000");
-    ReflectionTestUtils.setField(projectService, "invitationExpirationDays", 7L);
-    lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
-      TransactionCallback<?> callback = invocation.getArgument(0);
-      return callback.doInTransaction(null);
-    });
+        eventPublisher);
   }
 
   @Test
@@ -251,70 +224,6 @@ class ProjectServiceTest {
     // Unarchive restores fallback to on_going
     ProjectInfoResponse restored = projectService.unarchiveProject("TFC");
     assertEquals(ProjectStatus.on_going, restored.status());
-  }
-
-  @Test
-  void createInvitation_persistsTokenAndDispatchesEmailWhenEligible() {
-    UUID projectId = UUID.randomUUID();
-    UUID inviterId = UUID.randomUUID();
-    Project project = Project.builder().id(projectId).name("Taskflow Core").codePrefix("TFC").build();
-    User inviterRef = User.builder().id(inviterId).username("harisdev").build();
-
-    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(project));
-    when(projectMemberRepo.existsByProjectIdAndUserEmailIgnoreCase(projectId, "invitee@example.com"))
-        .thenReturn(false);
-    when(entityManager.getReference(User.class, inviterId)).thenReturn(inviterRef);
-
-    projectService.createInvitation(new CreateInvitationRequest("  Invitee@Example.com "), "TFC", inviterId);
-
-    ArgumentCaptor<ProjectInvitation> invitationCaptor = ArgumentCaptor.forClass(ProjectInvitation.class);
-    verify(invitationRepo).saveAndFlush(invitationCaptor.capture());
-    ProjectInvitation saved = invitationCaptor.getValue();
-    assertEquals(project, saved.getProject());
-    assertEquals("invitee@example.com", saved.getEmail());
-    assertEquals(inviterRef, saved.getInvitedBy());
-    assertNotNull(saved.getInvitationToken());
-    assertEquals(43, saved.getInvitationToken().length());
-    assertTrue(saved.getExpiresAt().isAfter(OffsetDateTime.now().plusDays(6)));
-
-    ArgumentCaptor<SendEmailDTO> emailCaptor = ArgumentCaptor.forClass(SendEmailDTO.class);
-    verify(emailService).sendEmail(emailCaptor.capture());
-    assertEquals("invitee@example.com", emailCaptor.getValue().to());
-    assertTrue(emailCaptor.getValue().content().contains(
-        "http://localhost:3000/invitations/" + saved.getInvitationToken()));
-  }
-
-  @Test
-  void createInvitation_rejectsExistingMember() {
-    UUID projectId = UUID.randomUUID();
-    UUID inviterId = UUID.randomUUID();
-    Project project = Project.builder().id(projectId).name("Taskflow Core").codePrefix("TFC").build();
-    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(project));
-
-    when(projectMemberRepo.existsByProjectIdAndUserEmailIgnoreCase(projectId, "member@example.com"))
-        .thenReturn(true);
-    assertThrows(
-        DuplicateResourceException.class,
-        () -> projectService.createInvitation(new CreateInvitationRequest("member@example.com"), "TFC", inviterId));
-
-    verify(invitationRepo, never()).saveAndFlush(any());
-    verify(emailService, never()).sendEmail(any());
-  }
-
-  @Test
-  void deleteInvitation_deletesWhenFoundAndThrowsNotFoundWhenMissing() {
-    UUID invitationId = UUID.randomUUID();
-    ProjectInvitation invitation = ProjectInvitation.builder().id(invitationId).build();
-
-    when(invitationRepo.findByIdAndProjectCodePrefix(invitationId, "TFC"))
-        .thenReturn(Optional.of(invitation))
-        .thenReturn(Optional.empty());
-
-    projectService.deleteInvitation("TFC", invitationId);
-    verify(invitationRepo).delete(invitation);
-
-    assertThrows(DataNotFoundException.class, () -> projectService.deleteInvitation("TFC", invitationId));
-    verify(invitationRepo).delete(any());
   }
 }
 

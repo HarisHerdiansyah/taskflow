@@ -29,13 +29,11 @@ import org.springframework.web.context.WebApplicationContext;
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationRepository;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
-import com.github.harisherdiansyah.taskflowapi.project.dto.CreateInvitationRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.TicketStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
 import com.github.harisherdiansyah.taskflowapi.user.User;
-import com.jayway.jsonpath.JsonPath;
 
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
@@ -325,116 +323,6 @@ class ProjectIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
         .andExpect(status().isForbidden());
-  }
-
-  @Test
-  void invitationLifecycle_enforcesRolesArchiveStateAndCrudFlow() throws Exception {
-    User admin = authRepo.saveAndFlush(User.builder()
-        .username("inv_admin")
-        .email("inv_admin@example.com")
-        .firstName("Inv")
-        .lastName("Admin")
-        .password("hashed-password")
-        .build());
-    User member = authRepo.saveAndFlush(User.builder()
-        .username("inv_member")
-        .email("inv_member@example.com")
-        .firstName("Inv")
-        .lastName("Member")
-        .password("hashed-password")
-        .build());
-
-    String adminToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
-        .id(admin.getId())
-        .username(admin.getUsername())
-        .email(admin.getEmail())
-        .build());
-    String memberToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
-        .id(member.getId())
-        .username(member.getUsername())
-        .email(member.getEmail())
-        .build());
-
-    mockMvc.perform(post("/api/projects")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(
-                new NewProjectRequest("Invite Project", "INV1", "Invite flow"))))
-        .andExpect(status().isCreated());
-
-    Project project = projectRepo.findByCodePrefix("INV1").orElseThrow();
-    projectMemberRepo.saveAndFlush(ProjectMember.builder()
-        .project(project)
-        .user(member)
-        .role(ProjectRole.member)
-        .build());
-
-    // Plain member cannot list or create invitations
-    mockMvc.perform(get("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
-        .andExpect(status().isForbidden());
-
-    mockMvc.perform(post("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("invitee@example.com"))))
-        .andExpect(status().isForbidden());
-
-    // Admin creates and lists invitation
-    mockMvc.perform(post("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("invitee@example.com"))))
-        .andExpect(status().isCreated());
-
-    String listBody = mockMvc.perform(get("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.length()").value(1))
-        .andExpect(jsonPath("$.data[0].email").value("invitee@example.com"))
-        .andExpect(jsonPath("$.data[0].invitedBy").value("inv_admin"))
-        .andExpect(jsonPath("$.data[0].status").value("Active"))
-        .andReturn()
-        .getResponse()
-        .getContentAsString();
-
-    String invitationId = JsonPath.read(listBody, "$.data[0].id");
-
-    // Plain member cannot cancel invitation
-    mockMvc.perform(delete("/api/projects/INV1/invitations/" + invitationId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
-        .andExpect(status().isForbidden());
-
-    // Admin cancels invitation and list becomes empty
-    mockMvc.perform(delete("/api/projects/INV1/invitations/" + invitationId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.success").value(true));
-
-    mockMvc.perform(get("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.length()").value(0));
-
-    // Deleting again returns 404
-    mockMvc.perform(delete("/api/projects/INV1/invitations/" + invitationId)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-        .andExpect(status().isNotFound());
-
-    // Archived project blocks invitation creation but keeps list readable
-    mockMvc.perform(delete("/api/projects/INV1")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-        .andExpect(status().isOk());
-
-    mockMvc.perform(post("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("blocked@example.com"))))
-        .andExpect(status().isForbidden());
-
-    mockMvc.perform(get("/api/projects/INV1/invitations")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-        .andExpect(status().isOk());
   }
 }
 

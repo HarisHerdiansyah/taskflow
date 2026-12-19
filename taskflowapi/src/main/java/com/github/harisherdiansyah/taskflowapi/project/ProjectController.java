@@ -1,7 +1,6 @@
 package com.github.harisherdiansyah.taskflowapi.project;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
-import com.github.harisherdiansyah.taskflowapi.project.dto.CreateInvitationRequest;
-import com.github.harisherdiansyah.taskflowapi.project.dto.InvitationResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
@@ -96,34 +93,5 @@ public class ProjectController {
     List<ProjectMemberResponse> response = projectService.getProjectMembers(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Member data retrieved.", response));
-  }
-
-  @PreAuthorize("@projectAuth.hasAnyRole(#codePrefix, principal.id, 'admin', 'maintainer')")
-  @GetMapping("/{codePrefix}/invitations")
-  public ResponseEntity<ApiResponse<List<InvitationResponse>>> getProjectInvitations(@PathVariable String codePrefix) {
-    List<InvitationResponse> response = projectService.getInvitationList(codePrefix);
-    return ResponseEntity.status(HttpStatus.OK)
-        .body(ApiResponse.success(HttpStatus.OK, "Project invitations retrieved.", response));
-  }
-
-  @PreAuthorize("@projectAuth.hasAnyRoleAndActive(#codePrefix, principal.id, 'admin', 'maintainer')")
-  @PostMapping("/{codePrefix}/invitations")
-  public ResponseEntity<ApiResponse<Void>> inviteProjectMember(
-      @PathVariable String codePrefix,
-      @Valid @RequestBody CreateInvitationRequest invitationRequest,
-      @AuthenticationPrincipal UserPrincipal userPrincipal) {
-    projectService.createInvitation(invitationRequest, codePrefix, userPrincipal.getId());
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.success(HttpStatus.CREATED, "Project invitation sent."));
-  }
-
-  @PreAuthorize("@projectAuth.hasAnyRoleAndActive(#codePrefix, principal.id, 'admin', 'maintainer')")
-  @DeleteMapping("/{codePrefix}/invitations/{invitationId}")
-  public ResponseEntity<ApiResponse<Void>> cancelProjectInvitation(
-      @PathVariable String codePrefix,
-      @PathVariable UUID invitationId) {
-    projectService.deleteInvitation(codePrefix, invitationId);
-    return ResponseEntity.status(HttpStatus.OK)
-        .body(ApiResponse.success(HttpStatus.OK, "Project invitation cancelled."));
   }
 }

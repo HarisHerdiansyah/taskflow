@@ -1,15 +1,20 @@
-package com.github.harisherdiansyah.taskflowapi.project;
+package com.github.harisherdiansyah.taskflowapi.invitation;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
+import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -25,6 +30,10 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * Represents a project invitation sent to an email address with a unique token
+ * and expiration timestamp.
+ */
 @Entity
 @Getter
 @Setter
@@ -53,6 +62,12 @@ public class ProjectInvitation {
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "invited_by", nullable = false)
   private User invitedBy;
+
+  @Builder.Default
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+  @Column(nullable = false, columnDefinition = "invitation_status")
+  private InvitationStatus status = InvitationStatus.pending;
 
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)

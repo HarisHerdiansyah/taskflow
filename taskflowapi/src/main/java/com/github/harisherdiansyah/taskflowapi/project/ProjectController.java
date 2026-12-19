@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.CreateInvitationRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.InvitationResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
@@ -98,16 +100,19 @@ public class ProjectController {
 
   @PreAuthorize("@projectAuth.hasAnyRole(#codePrefix, principal.id, 'admin', 'maintainer')")
   @GetMapping("/{codePrefix}/invitations")
-  public ResponseEntity<ApiResponse<Void>> getProjectInvitations(@PathVariable String codePrefix) {
-    // TODO: Return list of project invitations once DTO and service logic are implemented.
+  public ResponseEntity<ApiResponse<List<InvitationResponse>>> getProjectInvitations(@PathVariable String codePrefix) {
+    List<InvitationResponse> response = projectService.getInvitationList(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
-        .body(ApiResponse.success(HttpStatus.OK, "Project invitations retrieved."));
+        .body(ApiResponse.success(HttpStatus.OK, "Project invitations retrieved.", response));
   }
 
   @PreAuthorize("@projectAuth.hasAnyRoleAndActive(#codePrefix, principal.id, 'admin', 'maintainer')")
   @PostMapping("/{codePrefix}/invitations")
-  public ResponseEntity<ApiResponse<Void>> inviteProjectMember(@PathVariable String codePrefix) {
-    // TODO: Accept invitation request DTO and delegate invitation creation & email dispatch to service.
+  public ResponseEntity<ApiResponse<Void>> inviteProjectMember(
+      @PathVariable String codePrefix,
+      @Valid @RequestBody CreateInvitationRequest invitationRequest,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    projectService.createInvitation(invitationRequest, codePrefix, userPrincipal.getId());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.success(HttpStatus.CREATED, "Project invitation sent."));
   }
@@ -117,7 +122,7 @@ public class ProjectController {
   public ResponseEntity<ApiResponse<Void>> cancelProjectInvitation(
       @PathVariable String codePrefix,
       @PathVariable UUID invitationId) {
-    // TODO: Delegate invitation cancellation/revocation to service.
+    projectService.deleteInvitation(codePrefix, invitationId);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Project invitation cancelled."));
   }

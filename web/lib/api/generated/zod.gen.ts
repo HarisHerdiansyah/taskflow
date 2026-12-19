@@ -78,6 +78,10 @@ export const zApiResponseTicketStatusResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zCreateInvitationRequest = z.object({
+    email: z.string().email().min(0).max(100)
+});
+
 export const zVerifyEmailRequest = z.object({
     token: z.string().min(1)
 });
@@ -235,6 +239,24 @@ export const zApiResponseListProjectMemberResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zInvitationResponse = z.object({
+    id: z.string().uuid(),
+    projectId: z.string().uuid(),
+    email: z.string(),
+    invitedBy: z.string(),
+    status: z.string()
+});
+
+export const zApiResponseListInvitationResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zInvitationResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zHealthResponse = z.object({
     status: z.string()
 });
@@ -290,6 +312,26 @@ export const zCreateTicketStatusPath = z.object({
  * OK
  */
 export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
+
+export const zGetProjectInvitationsPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetProjectInvitationsResponse = zApiResponseListInvitationResponse;
+
+export const zInviteProjectMemberBody = zCreateInvitationRequest;
+
+export const zInviteProjectMemberPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zInviteProjectMemberResponse = zApiResponseVoid;
 
 export const zVerifyEmailBody = zVerifyEmailRequest;
 
@@ -449,3 +491,13 @@ export const zRevokeSessionPath = z.object({
  * OK
  */
 export const zRevokeSessionResponse = zApiResponseVoid;
+
+export const zCancelProjectInvitationPath = z.object({
+    codePrefix: z.string(),
+    invitationId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zCancelProjectInvitationResponse = zApiResponseVoid;

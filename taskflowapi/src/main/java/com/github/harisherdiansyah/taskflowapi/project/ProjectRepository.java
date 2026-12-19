@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import com.github.harisherdiansyah.taskflowapi.project.dto.InvitationResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 
@@ -65,23 +64,4 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
       @Param("userId") UUID userId,
       @Param("privilegedRoles") List<ProjectRole> privilegedRoles,
       @Param("archivedStatus") ProjectStatus archivedStatus);
-
-  @Query("""
-      SELECT new com.github.harisherdiansyah.taskflowapi.project.dto.InvitationResponse(
-          pi.id,
-          p.id,
-          pi.email,
-          u.username,
-          CASE
-            WHEN pi.expiresAt > CURRENT_TIMESTAMP
-            THEN 'Active' ELSE 'Expired'
-          END
-      )
-      FROM ProjectInvitation pi
-      JOIN pi.invitedBy u
-      JOIN pi.project p
-      WHERE p.codePrefix = :codePrefix
-      ORDER BY pi.createdAt DESC
-      """)
-  List<InvitationResponse> findProjectInvitationsByCodePrefix(@Param("codePrefix") String codePrefix);
 }

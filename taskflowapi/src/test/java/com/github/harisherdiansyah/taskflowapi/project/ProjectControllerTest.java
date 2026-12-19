@@ -3,6 +3,7 @@ package com.github.harisherdiansyah.taskflowapi.project;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +32,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.GlobalExceptionHandler;
+import com.github.harisherdiansyah.taskflowapi.project.dto.CreateInvitationRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.InvitationResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
@@ -178,20 +181,32 @@ class ProjectControllerTest {
   }
 
   @Test
-  void invitationBoilerplateEndpoints_returnExpectedStatuses() throws Exception {
+  void invitationEndpoints_returnExpectedStatuses() throws Exception {
     UUID invitationId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
+    when(projectService.getInvitationList("TFC")).thenReturn(List.of(
+        new InvitationResponse(invitationId, projectId, "invitee@example.com", "haris", "Active")));
+    doNothing().when(projectService)
+        .createInvitation(any(CreateInvitationRequest.class), eq("TFC"), eq(userId));
+    doNothing().when(projectService).deleteInvitation("TFC", invitationId);
 
     mockMvc.perform(get("/api/projects/TFC/invitations"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.success").value(true));
+        .andExpect(jsonPath("$.success").value(true))
+        .andExpect(jsonPath("$.data[0].id").value(invitationId.toString()))
+        .andExpect(jsonPath("$.data[0].status").value("Active"));
 
-    mockMvc.perform(post("/api/projects/TFC/invitations"))
+    mockMvc.perform(post("/api/projects/TFC/invitations")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateInvitationRequest("invitee@example.com"))))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.success").value(true));
 
     mockMvc.perform(delete("/api/projects/TFC/invitations/" + invitationId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true));
+
+    verify(projectService).deleteInvitation("TFC", invitationId);
   }
 }
 

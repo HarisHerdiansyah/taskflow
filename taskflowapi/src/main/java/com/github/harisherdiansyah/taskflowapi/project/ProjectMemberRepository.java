@@ -18,6 +18,8 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, UU
 
   boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
 
+  boolean existsByProjectIdAndUserEmailIgnoreCase(UUID projectId, String email);
+
   @Query("""
       SELECT pm.role AS role, p.status AS status
       FROM ProjectMember pm

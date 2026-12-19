@@ -83,6 +83,10 @@ export type ApiResponseTicketStatusResponse = {
     timestamp: string;
 };
 
+export type CreateInvitationRequest = {
+    email: string;
+};
+
 export type VerifyEmailRequest = {
     token: string;
 };
@@ -236,6 +240,26 @@ export type ProjectMemberResponse = {
     joinedAt: string;
 };
 
+export type ApiResponseListInvitationResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<InvitationResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type InvitationResponse = {
+    id: string;
+    projectId: string;
+    email: string;
+    invitedBy: string;
+    status: string;
+};
+
 export type HealthResponse = {
     status: string;
 };
@@ -343,6 +367,42 @@ export type CreateTicketStatusResponses = {
 };
 
 export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
+
+export type GetProjectInvitationsData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/invitations';
+};
+
+export type GetProjectInvitationsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListInvitationResponse;
+};
+
+export type GetProjectInvitationsResponse = GetProjectInvitationsResponses[keyof GetProjectInvitationsResponses];
+
+export type InviteProjectMemberData = {
+    body: CreateInvitationRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/invitations';
+};
+
+export type InviteProjectMemberResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type InviteProjectMemberResponse = InviteProjectMemberResponses[keyof InviteProjectMemberResponses];
 
 export type VerifyEmailData = {
     body: VerifyEmailRequest;
@@ -697,3 +757,22 @@ export type RevokeSessionResponses = {
 };
 
 export type RevokeSessionResponse = RevokeSessionResponses[keyof RevokeSessionResponses];
+
+export type CancelProjectInvitationData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+        invitationId: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/invitations/{invitationId}';
+};
+
+export type CancelProjectInvitationResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type CancelProjectInvitationResponse = CancelProjectInvitationResponses[keyof CancelProjectInvitationResponses];

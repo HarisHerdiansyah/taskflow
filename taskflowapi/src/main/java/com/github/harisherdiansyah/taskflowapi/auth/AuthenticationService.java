@@ -34,6 +34,7 @@ import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundExce
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.service.EmailService;
+import com.github.harisherdiansyah.taskflowapi.common.service.EmailTemplates;
 import com.github.harisherdiansyah.taskflowapi.common.service.SendEmailDTO;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
 import com.github.harisherdiansyah.taskflowapi.user.User;
@@ -519,9 +520,9 @@ public class AuthenticationService {
   /** Sends the account verification email pointing to {@code /verify-email}. */
   private void sendVerificationEmail(String email, String token) {
     String verificationLink = String.format("%s/verify-email?token=%s", frontendOrigin, token);
-    String htmlContent = buildEmailHtml(
+    String htmlContent = EmailTemplates.renderActionEmail(
         "Verify your Taskflow account",
-        "Thanks for registering! Click the button below to verify your email address.",
+        buildExpirationBody("Thanks for registering! Click the button below to verify your email address."),
         "Verify Email",
         verificationLink);
     emailService.sendEmail(new SendEmailDTO(email, "Email Verification", htmlContent));
@@ -530,41 +531,16 @@ public class AuthenticationService {
   /** Sends the password reset email pointing to {@code /forgot-password}. */
   private void sendPasswordResetEmail(String email, String token) {
     String resetLink = String.format("%s/forgot-password?token=%s", frontendOrigin, token);
-    String htmlContent = buildEmailHtml(
+    String htmlContent = EmailTemplates.renderActionEmail(
         "Reset your Taskflow password",
-        "We received a request to reset your password. Click the button below to choose a new password.",
+        buildExpirationBody("We received a request to reset your password. Click the button below to choose a new password."),
         "Reset Password",
         resetLink);
     emailService.sendEmail(new SendEmailDTO(email, "Reset Password", htmlContent));
   }
 
-  /** Renders the shared HTML card body used for auth action emails. */
-  private String buildEmailHtml(
-      String title,
-      String bodyText,
-      String buttonText,
-      String actionLink) {
+  private String buildExpirationBody(String intro) {
     long expirationMinutes = Math.max(1, Duration.ofMillis(emailTokenExpirationMs).toMinutes());
-    return """
-        <!DOCTYPE html>
-        <html lang="en">
-        <body style="margin:0;padding:24px;font-family:Arial,sans-serif;background-color:#f8fafc;color:#0f172a;">
-          <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;">
-            <h2 style="margin:0 0 12px;font-size:20px;">%s</h2>
-            <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#475569;">
-              %s This link will expire in %d minutes.
-            </p>
-            <a href="%s" style="display:inline-block;padding:10px 18px;background-color:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">
-              %s
-            </a>
-            <p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:#64748b;word-break:break-all;">
-              Or copy this link into your browser:<br />
-              <a href="%s" style="color:#2563eb;">%s</a>
-            </p>
-          </div>
-        </body>
-        </html>
-        """
-        .formatted(title, bodyText, expirationMinutes, actionLink, buttonText, actionLink, actionLink);
+    return String.format("%s This link will expire in %d minutes.", intro, expirationMinutes);
   }
 }

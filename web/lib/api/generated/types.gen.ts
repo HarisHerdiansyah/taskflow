@@ -65,6 +65,10 @@ export type ProjectInfoResponse = {
     status: 'on_hold' | 'on_going' | 'archived' | 'done';
 };
 
+export type TransferAdminRequest = {
+    targetUserId: string;
+};
+
 export type CreateTicketStatusRequest = {
     name: string;
     colorHex: string;
@@ -195,6 +199,10 @@ export type UpdateTicketStatusRequest = {
     isDone?: boolean;
 };
 
+export type UpdateMemberRoleRequest = {
+    role: 'admin' | 'maintainer' | 'member';
+};
+
 export type ActiveSessionResponse = {
     sessionId: string;
     device: string;
@@ -250,6 +258,7 @@ export type ApiResponseListProjectMemberResponse = {
 };
 
 export type ProjectMemberResponse = {
+    userId: string;
     userName: string;
     email: string;
     role: 'admin' | 'maintainer' | 'member';
@@ -369,6 +378,24 @@ export type UnarchiveProjectResponses = {
 
 export type UnarchiveProjectResponse = UnarchiveProjectResponses[keyof UnarchiveProjectResponses];
 
+export type TransferAdminData = {
+    body: TransferAdminRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/transfer';
+};
+
+export type TransferAdminResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type TransferAdminResponse = TransferAdminResponses[keyof TransferAdminResponses];
+
 export type GetTicketStatusesData = {
     body?: never;
     path: {
@@ -404,6 +431,24 @@ export type CreateTicketStatusResponses = {
 };
 
 export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
+
+export type LeaveProjectData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/leave';
+};
+
+export type LeaveProjectResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type LeaveProjectResponse = LeaveProjectResponses[keyof LeaveProjectResponses];
 
 export type GetProjectInvitationsData = {
     body?: never;
@@ -746,6 +791,25 @@ export type UpdateTicketStatusResponses = {
 };
 
 export type UpdateTicketStatusResponse = UpdateTicketStatusResponses[keyof UpdateTicketStatusResponses];
+
+export type UpdateMemberRoleData = {
+    body: UpdateMemberRoleRequest;
+    path: {
+        codePrefix: string;
+        userId: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/members/{userId}/role';
+};
+
+export type UpdateMemberRoleResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type UpdateMemberRoleResponse = UpdateMemberRoleResponses[keyof UpdateMemberRoleResponses];
 
 export type RevokeAllSessionsData = {
     body?: never;

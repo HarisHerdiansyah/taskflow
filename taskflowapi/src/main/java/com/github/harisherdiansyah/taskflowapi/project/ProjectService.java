@@ -141,6 +141,83 @@ public class ProjectService {
   }
 
   /**
+   * Removes the authenticated user from the project. Non-admin members may leave
+   * even when the project is archived, while the single project admin must
+   * transfer ownership first.
+   */
+  @Transactional
+  public void leaveProject(String codePrefix, UUID userId) {
+    Project project = findProjectOrThrow(codePrefix);
+    ProjectMember membership = projectMemberRepo.findByProjectIdAndUserId(project.getId(), userId)
+        .orElseThrow(() -> new DataNotFoundException("Project membership not found."));
+
+    if (membership.getRole() == ProjectRole.admin) {
+      throw new BadRequestException("Project admin must transfer ownership before leaving the project.");
+    }
+
+    projectMemberRepo.delete(membership);
+  }
+
+  /**
+   * Transfers the single {@code admin} ownership role and
+   * {@code projects.creator_id} to {@code targetUserId}, demoting the previous
+   * admin to {@code member}. Allowed even when the project is archived.
+   */
+  @Transactional
+  public void transferAdmin(String codePrefix, UUID currentAdminId, UUID targetUserId) {
+    if (currentAdminId.equals(targetUserId)) {
+      throw new BadRequestException("Cannot transfer admin role to yourself.");
+    }
+
+    Project project = findProjectOrThrow(codePrefix);
+    ProjectMember currentAdmin = projectMemberRepo.findByProjectIdAndUserId(project.getId(), currentAdminId)
+        .orElseThrow(() -> new DataNotFoundException("Project membership not found."));
+    if (currentAdmin.getRole() != ProjectRole.admin) {
+      throw new ForbiddenException("Only the project admin can transfer ownership.");
+    }
+
+    ProjectMember targetMember = projectMemberRepo.findByProjectIdAndUserId(project.getId(), targetUserId)
+        .orElseThrow(() -> new DataNotFoundException("Target user is not a member of this project."));
+
+    currentAdmin.setRole(ProjectRole.member);
+    targetMember.setRole(ProjectRole.admin);
+    project.setCreator(entityManager.getReference(User.class, targetUserId));
+
+    projectMemberRepo.save(currentAdmin);
+    projectMemberRepo.save(targetMember);
+    projectRepo.save(project);
+  }
+
+  /**
+   * Updates another project member's role between {@code maintainer} and
+   * {@code member}. Rejects self-changes, assigning {@code admin}, and edits on
+   * archived projects.
+   */
+  @Transactional
+  public void updateMemberRole(String codePrefix, UUID adminId, UUID targetUserId, ProjectRole newRole) {
+    if (adminId.equals(targetUserId)) {
+      throw new BadRequestException("You cannot change your own role.");
+    }
+    if (newRole == ProjectRole.admin) {
+      throw new BadRequestException("Use the transfer endpoint to assign the admin role.");
+    }
+
+    Project project = findProjectOrThrow(codePrefix);
+    if (project.isArchived()) {
+      throw new ForbiddenException(String.format("Project (%s) is archived and cannot be modified.", codePrefix));
+    }
+
+    ProjectMember targetMember = projectMemberRepo.findByProjectIdAndUserId(project.getId(), targetUserId)
+        .orElseThrow(() -> new DataNotFoundException("Target user is not a member of this project."));
+    if (targetMember.getRole() == ProjectRole.admin) {
+      throw new ForbiddenException("Cannot change the role of the project admin.");
+    }
+
+    targetMember.setRole(newRole);
+    projectMemberRepo.save(targetMember);
+  }
+
+  /**
    * Finds a project by {@code codePrefix} or throws
    * {@link DataNotFoundException}.
    */

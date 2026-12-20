@@ -1,6 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.project;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,8 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.TransferAdminRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateMemberRoleRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 
@@ -61,7 +64,7 @@ public class ProjectController {
         .body(ApiResponse.success(HttpStatus.OK, "Project information retrieved.", response));
   }
 
-  @PreAuthorize("@projectAuth.isAdminAndActive(#codePrefix, principal.id)")
+  @PreAuthorize("@projectAuth.hasAnyRoleAndActive(#codePrefix, principal.id, 'admin', 'maintainer')")
   @PatchMapping("/{codePrefix}")
   public ResponseEntity<ApiResponse<ProjectInfoResponse>> updateProject(
       @PathVariable String codePrefix,
@@ -93,5 +96,41 @@ public class ProjectController {
     List<ProjectMemberResponse> response = projectService.getProjectMembers(codePrefix);
     return ResponseEntity.status(HttpStatus.OK)
         .body(ApiResponse.success(HttpStatus.OK, "Member data retrieved.", response));
+  }
+
+  /** Allows a non-admin member to leave the project, even when archived. */
+  @PreAuthorize("@projectAuth.isMember(#codePrefix, principal.id)")
+  @PostMapping("/{codePrefix}/leave")
+  public ResponseEntity<ApiResponse<Void>> leaveProject(
+      @PathVariable String codePrefix,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    projectService.leaveProject(codePrefix, userPrincipal.getId());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "You have left the project."));
+  }
+
+  /** Transfers project admin ownership and creator ID to another member. */
+  @PreAuthorize("@projectAuth.isAdmin(#codePrefix, principal.id)")
+  @PostMapping("/{codePrefix}/transfer")
+  public ResponseEntity<ApiResponse<Void>> transferAdmin(
+      @PathVariable String codePrefix,
+      @Valid @RequestBody TransferAdminRequest request,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    projectService.transferAdmin(codePrefix, userPrincipal.getId(), request.targetUserId());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Project ownership transferred."));
+  }
+
+  /** Updates another project member's role between maintainer and member. */
+  @PreAuthorize("@projectAuth.isAdminAndActive(#codePrefix, principal.id)")
+  @PatchMapping("/{codePrefix}/members/{userId}/role")
+  public ResponseEntity<ApiResponse<Void>> updateMemberRole(
+      @PathVariable String codePrefix,
+      @PathVariable UUID userId,
+      @Valid @RequestBody UpdateMemberRoleRequest request,
+      @AuthenticationPrincipal UserPrincipal userPrincipal) {
+    projectService.updateMemberRole(codePrefix, userPrincipal.getId(), userId, request.role());
+    return ResponseEntity.status(HttpStatus.OK)
+        .body(ApiResponse.success(HttpStatus.OK, "Member role updated."));
   }
 }

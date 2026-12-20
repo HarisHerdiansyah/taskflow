@@ -3,6 +3,7 @@ package com.github.harisherdiansyah.taskflowapi.project;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,6 +36,8 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
+import com.github.harisherdiansyah.taskflowapi.project.dto.TransferAdminRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateMemberRoleRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 
 import tools.jackson.databind.ObjectMapper;
@@ -116,12 +119,19 @@ class ProjectControllerTest {
 
   @Test
   void getProjectMembers_returnsMembersList() throws Exception {
+    UUID memberUserId = UUID.randomUUID();
     when(projectService.getProjectMembers("TFC")).thenReturn(List.of(
-        new ProjectMemberResponse("Haris Herdiansyah", "haris@example.com", ProjectRole.admin, OffsetDateTime.now())));
+        new ProjectMemberResponse(
+            memberUserId,
+            "Haris Herdiansyah",
+            "haris@example.com",
+            ProjectRole.admin,
+            OffsetDateTime.now())));
 
     mockMvc.perform(get("/api/projects/TFC/members"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true))
+        .andExpect(jsonPath("$.data[0].userId").value(memberUserId.toString()))
         .andExpect(jsonPath("$.data[0].userName").value("Haris Herdiansyah"))
         .andExpect(jsonPath("$.data[0].email").value("haris@example.com"))
         .andExpect(jsonPath("$.data[0].role").value("admin"));
@@ -175,6 +185,46 @@ class ProjectControllerTest {
     mockMvc.perform(post("/api/projects/TFC/unarchive"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("on_going"));
+  }
+
+  @Test
+  void memberRoleTransferAndLeaveEndpoints_validateAndDelegate() throws Exception {
+    UUID targetUserId = UUID.randomUUID();
+    doNothing().when(projectService).leaveProject("TFC", userId);
+    doNothing().when(projectService).transferAdmin("TFC", userId, targetUserId);
+    doNothing().when(projectService).updateMemberRole("TFC", userId, targetUserId, ProjectRole.maintainer);
+
+    mockMvc.perform(post("/api/projects/TFC/leave"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/projects/TFC/transfer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new TransferAdminRequest(targetUserId))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/projects/TFC/transfer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new TransferAdminRequest(null))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.targetUserId").exists());
+
+    mockMvc.perform(patch("/api/projects/TFC/members/" + targetUserId + "/role")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.maintainer))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(patch("/api/projects/TFC/members/" + targetUserId + "/role")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(null))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.role").exists());
+
+    verify(projectService).leaveProject("TFC", userId);
+    verify(projectService).transferAdmin("TFC", userId, targetUserId);
+    verify(projectService).updateMemberRole("TFC", userId, targetUserId, ProjectRole.maintainer);
   }
 }
 

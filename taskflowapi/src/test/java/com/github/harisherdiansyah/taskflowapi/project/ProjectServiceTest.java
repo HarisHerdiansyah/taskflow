@@ -128,7 +128,12 @@ class ProjectServiceTest {
   @Test
   void getProjectMembers_returnsMembersWhenProjectExistsAndThrowsWhenMissing() {
     List<ProjectMemberResponse> expected = List.of(
-        new ProjectMemberResponse("Haris Herdiansyah", "haris@example.com", ProjectRole.admin, OffsetDateTime.now()));
+        new ProjectMemberResponse(
+            UUID.randomUUID(),
+            "Haris Herdiansyah",
+            "haris@example.com",
+            ProjectRole.admin,
+            OffsetDateTime.now()));
     when(projectRepo.existsByCodePrefix("TFC")).thenReturn(true);
     when(projectRepo.findProjectMembersByProjectCodePrefix("TFC")).thenReturn(expected);
     when(projectRepo.existsByCodePrefix("MISSING")).thenReturn(false);
@@ -224,6 +229,134 @@ class ProjectServiceTest {
     // Unarchive restores fallback to on_going
     ProjectInfoResponse restored = projectService.unarchiveProject("TFC");
     assertEquals(ProjectStatus.on_going, restored.status());
+  }
+
+  @Test
+  void leaveProject_removesNonAdminAndRejectsAdmin() {
+    UUID projectId = UUID.randomUUID();
+    UUID adminId = UUID.randomUUID();
+    UUID maintainerId = UUID.randomUUID();
+    UUID memberId = UUID.randomUUID();
+    Project archivedProject = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.archived)
+        .build();
+    ProjectMember adminMember = ProjectMember.builder()
+        .id(UUID.randomUUID())
+        .project(archivedProject)
+        .role(ProjectRole.admin)
+        .build();
+    ProjectMember maintainerMember = ProjectMember.builder()
+        .id(UUID.randomUUID())
+        .project(archivedProject)
+        .role(ProjectRole.maintainer)
+        .build();
+    ProjectMember regularMember = ProjectMember.builder()
+        .id(UUID.randomUUID())
+        .project(archivedProject)
+        .role(ProjectRole.member)
+        .build();
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(archivedProject));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, adminId)).thenReturn(Optional.of(adminMember));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, maintainerId)).thenReturn(Optional.of(maintainerMember));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, memberId)).thenReturn(Optional.of(regularMember));
+
+    assertThrows(BadRequestException.class, () -> projectService.leaveProject("TFC", adminId));
+    verify(projectMemberRepo, never()).delete(adminMember);
+
+    projectService.leaveProject("TFC", maintainerId);
+    verify(projectMemberRepo).delete(maintainerMember);
+
+    projectService.leaveProject("TFC", memberId);
+    verify(projectMemberRepo).delete(regularMember);
+  }
+
+  @Test
+  void transferAdmin_updatesRolesAndProjectCreatorAndValidatesTarget() {
+    UUID projectId = UUID.randomUUID();
+    UUID adminId = UUID.randomUUID();
+    UUID targetId = UUID.randomUUID();
+    UUID missingId = UUID.randomUUID();
+    Project project = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.archived)
+        .build();
+    User targetUserRef = User.builder().id(targetId).username("next_owner").build();
+    ProjectMember currentAdmin = ProjectMember.builder()
+        .id(UUID.randomUUID())
+        .project(project)
+        .role(ProjectRole.admin)
+        .build();
+    ProjectMember targetMember = ProjectMember.builder()
+        .id(UUID.randomUUID())
+        .project(project)
+        .role(ProjectRole.maintainer)
+        .build();
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(project));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, adminId)).thenReturn(Optional.of(currentAdmin));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, targetId)).thenReturn(Optional.of(targetMember));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, missingId)).thenReturn(Optional.empty());
+    when(entityManager.getReference(User.class, targetId)).thenReturn(targetUserRef);
+
+    assertThrows(BadRequestException.class, () -> projectService.transferAdmin("TFC", adminId, adminId));
+    assertThrows(DataNotFoundException.class, () -> projectService.transferAdmin("TFC", adminId, missingId));
+
+    projectService.transferAdmin("TFC", adminId, targetId);
+
+    assertEquals(ProjectRole.member, currentAdmin.getRole());
+    assertEquals(ProjectRole.admin, targetMember.getRole());
+    assertEquals(targetUserRef, project.getCreator());
+    verify(projectMemberRepo).save(currentAdmin);
+    verify(projectMemberRepo).save(targetMember);
+    verify(projectRepo).save(project);
+  }
+
+  @Test
+  void updateMemberRole_updatesBetweenMaintainerAndMemberAndEnforcesGuards() {
+    UUID projectId = UUID.randomUUID();
+    UUID adminId = UUID.randomUUID();
+    UUID targetId = UUID.randomUUID();
+    UUID missingId = UUID.randomUUID();
+    Project activeProject = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.on_going)
+        .build();
+    Project archivedProject = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.archived)
+        .build();
+    ProjectMember targetMember = ProjectMember.builder().project(activeProject).role(ProjectRole.member).build();
+
+    assertThrows(
+        BadRequestException.class,
+        () -> projectService.updateMemberRole("TFC", adminId, adminId, ProjectRole.maintainer));
+    assertThrows(
+        BadRequestException.class,
+        () -> projectService.updateMemberRole("TFC", adminId, targetId, ProjectRole.admin));
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(archivedProject));
+    assertThrows(
+        ForbiddenException.class,
+        () -> projectService.updateMemberRole("TFC", adminId, targetId, ProjectRole.maintainer));
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(activeProject));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, missingId)).thenReturn(Optional.empty());
+    assertThrows(
+        DataNotFoundException.class,
+        () -> projectService.updateMemberRole("TFC", adminId, missingId, ProjectRole.maintainer));
+
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, targetId)).thenReturn(Optional.of(targetMember));
+    projectService.updateMemberRole("TFC", adminId, targetId, ProjectRole.maintainer);
+    assertEquals(ProjectRole.maintainer, targetMember.getRole());
+
+    projectService.updateMemberRole("TFC", adminId, targetId, ProjectRole.member);
+    assertEquals(ProjectRole.member, targetMember.getRole());
   }
 }
 

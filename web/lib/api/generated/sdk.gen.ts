@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInvitationData, AcceptInvitationResponses, ArchiveProjectData, ArchiveProjectResponses, CancelProjectInvitationData, CancelProjectInvitationResponses, ChangePasswordData, ChangePasswordResponses, CreateProjectData, CreateProjectResponses, CreateTicketStatusData, CreateTicketStatusResponses, DeclineInvitationData, DeclineInvitationResponses, DeleteTicketStatusData, DeleteTicketStatusResponses, ForgotPasswordData, ForgotPasswordResponses, GetActiveSessionsData, GetActiveSessionsResponses, GetCurrentUserProfileData, GetCurrentUserProfileResponses, GetInvitationInfoData, GetInvitationInfoResponses, GetProjectInfoData, GetProjectInfoResponses, GetProjectInvitationsData, GetProjectInvitationsResponses, GetProjectListData, GetProjectListResponses, GetProjectMembersData, GetProjectMembersResponses, GetTicketStatusesData, GetTicketStatusesResponses, HealthData, HealthResponses, InviteProjectMemberData, InviteProjectMemberResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ReorderTicketStatusesData, ReorderTicketStatusesResponses, ResendVerificationData, ResendVerificationResponses, ResetPasswordData, ResetPasswordResponses, RevokeAllSessionsData, RevokeAllSessionsResponses, RevokeSessionData, RevokeSessionResponses, UnarchiveProjectData, UnarchiveProjectResponses, UpdateProfileData, UpdateProfileResponses, UpdateProjectData, UpdateProjectResponses, UpdateTicketStatusData, UpdateTicketStatusResponses, VerifyEmailData, VerifyEmailResponses } from './types.gen';
+import type { AcceptInvitationData, AcceptInvitationResponses, ArchiveProjectData, ArchiveProjectResponses, CancelProjectInvitationData, CancelProjectInvitationResponses, ChangePasswordData, ChangePasswordResponses, CreateProjectData, CreateProjectResponses, CreateTicketStatusData, CreateTicketStatusResponses, DeclineInvitationData, DeclineInvitationResponses, DeleteTicketStatusData, DeleteTicketStatusResponses, ForgotPasswordData, ForgotPasswordResponses, GetActiveSessionsData, GetActiveSessionsResponses, GetCurrentUserProfileData, GetCurrentUserProfileResponses, GetInvitationInfoData, GetInvitationInfoResponses, GetProjectInfoData, GetProjectInfoResponses, GetProjectInvitationsData, GetProjectInvitationsResponses, GetProjectListData, GetProjectListResponses, GetProjectMembersData, GetProjectMembersResponses, GetTicketStatusesData, GetTicketStatusesResponses, HealthData, HealthResponses, InviteProjectMemberData, InviteProjectMemberResponses, LeaveProjectData, LeaveProjectResponses, LoginData, LoginResponses, LogoutData, LogoutResponses, RefreshData, RefreshResponses, RegisterData, RegisterResponses, ReorderTicketStatusesData, ReorderTicketStatusesResponses, ResendVerificationData, ResendVerificationResponses, ResetPasswordData, ResetPasswordResponses, RevokeAllSessionsData, RevokeAllSessionsResponses, RevokeSessionData, RevokeSessionResponses, TransferAdminData, TransferAdminResponses, UnarchiveProjectData, UnarchiveProjectResponses, UpdateMemberRoleData, UpdateMemberRoleResponses, UpdateProfileData, UpdateProfileResponses, UpdateProjectData, UpdateProjectResponses, UpdateTicketStatusData, UpdateTicketStatusResponses, VerifyEmailData, VerifyEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -40,6 +40,15 @@ export const createProject = <ThrowOnError extends boolean = false>(options: Opt
 
 export const unarchiveProject = <ThrowOnError extends boolean = false>(options: Options<UnarchiveProjectData, ThrowOnError>): RequestResult<UnarchiveProjectResponses, unknown, ThrowOnError> => (options.client ?? client).post<UnarchiveProjectResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/unarchive', ...options });
 
+export const transferAdmin = <ThrowOnError extends boolean = false>(options: Options<TransferAdminData, ThrowOnError>): RequestResult<TransferAdminResponses, unknown, ThrowOnError> => (options.client ?? client).post<TransferAdminResponses, unknown, ThrowOnError>({
+    url: '/api/projects/{codePrefix}/transfer',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
 export const getTicketStatuses = <ThrowOnError extends boolean = false>(options: Options<GetTicketStatusesData, ThrowOnError>): RequestResult<GetTicketStatusesResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetTicketStatusesResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/statuses', ...options });
 
 export const createTicketStatus = <ThrowOnError extends boolean = false>(options: Options<CreateTicketStatusData, ThrowOnError>): RequestResult<CreateTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateTicketStatusResponses, unknown, ThrowOnError>({
@@ -50,6 +59,8 @@ export const createTicketStatus = <ThrowOnError extends boolean = false>(options
         ...options.headers
     }
 });
+
+export const leaveProject = <ThrowOnError extends boolean = false>(options: Options<LeaveProjectData, ThrowOnError>): RequestResult<LeaveProjectResponses, unknown, ThrowOnError> => (options.client ?? client).post<LeaveProjectResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/leave', ...options });
 
 export const getProjectInvitations = <ThrowOnError extends boolean = false>(options: Options<GetProjectInvitationsData, ThrowOnError>): RequestResult<GetProjectInvitationsResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetProjectInvitationsResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/invitations', ...options });
 
@@ -161,6 +172,15 @@ export const deleteTicketStatus = <ThrowOnError extends boolean = false>(options
 
 export const updateTicketStatus = <ThrowOnError extends boolean = false>(options: Options<UpdateTicketStatusData, ThrowOnError>): RequestResult<UpdateTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateTicketStatusResponses, unknown, ThrowOnError>({
     url: '/api/projects/{codePrefix}/statuses/{statusId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const updateMemberRole = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberRoleData, ThrowOnError>): RequestResult<UpdateMemberRoleResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateMemberRoleResponses, unknown, ThrowOnError>({
+    url: '/api/projects/{codePrefix}/members/{userId}/role',
     ...options,
     headers: {
         'Content-Type': 'application/json',

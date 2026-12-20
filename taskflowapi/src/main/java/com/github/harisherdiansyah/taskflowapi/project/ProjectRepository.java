@@ -20,6 +20,7 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
   @Query("""
       SELECT new com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse(
+          u.id,
           CONCAT(u.firstName, ' ', u.lastName),
           u.email,
           pm.role,

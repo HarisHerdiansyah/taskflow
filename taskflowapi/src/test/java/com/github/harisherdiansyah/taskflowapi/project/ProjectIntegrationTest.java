@@ -30,6 +30,8 @@ import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationRepository;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.TransferAdminRequest;
+import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateMemberRoleRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.TicketStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
@@ -323,6 +325,143 @@ class ProjectIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void memberRoleTransferLeaveAndMaintainerPermissions_followBusinessRules() throws Exception {
+    User admin = authRepo.saveAndFlush(User.builder()
+        .username("owner_admin")
+        .email("owner_admin@example.com")
+        .firstName("Owner")
+        .lastName("Admin")
+        .password("hashed-password")
+        .build());
+    User teammate = authRepo.saveAndFlush(User.builder()
+        .username("team_member")
+        .email("team_member@example.com")
+        .firstName("Team")
+        .lastName("Member")
+        .password("hashed-password")
+        .build());
+
+    String adminToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(admin.getId())
+        .username(admin.getUsername())
+        .email(admin.getEmail())
+        .build());
+    String teammateToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(teammate.getId())
+        .username(teammate.getUsername())
+        .email(teammate.getEmail())
+        .build());
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new NewProjectRequest("Ownership Project", "OWN1", "RBAC flow"))))
+        .andExpect(status().isCreated());
+
+    Project project = projectRepo.findByCodePrefix("OWN1").orElseThrow();
+    projectMemberRepo.saveAndFlush(ProjectMember.builder()
+        .project(project)
+        .user(teammate)
+        .role(ProjectRole.member)
+        .build());
+
+    // Admin list exposes userId for role/transfer actions
+    mockMvc.perform(get("/api/projects/OWN1/members")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].userId").exists());
+
+    // Admin promotes member -> maintainer; cannot assign admin via role endpoint
+    mockMvc.perform(patch("/api/projects/OWN1/members/" + teammate.getId() + "/role")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.maintainer))))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(patch("/api/projects/OWN1/members/" + teammate.getId() + "/role")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.admin))))
+        .andExpect(status().isBadRequest());
+
+    // Maintainer cannot change roles, archive, or modify workflow stages, but CAN update project metadata
+    mockMvc.perform(patch("/api/projects/OWN1/members/" + admin.getId() + "/role")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.member))))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(patch("/api/projects/OWN1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new UpdateProjectRequest("Maintainer Updated", "New info", ProjectStatus.on_hold))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.name").value("Maintainer Updated"))
+        .andExpect(jsonPath("$.data.status").value("on_hold"));
+
+    mockMvc.perform(delete("/api/projects/OWN1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(post("/api/projects/OWN1/statuses")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
+        .andExpect(status().isForbidden());
+
+    // Admin cannot leave before transferring ownership
+    mockMvc.perform(post("/api/projects/OWN1/leave")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isBadRequest());
+
+    // Archive project -> role changes blocked, but ownership transfer & leave remain allowed
+    mockMvc.perform(delete("/api/projects/OWN1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(patch("/api/projects/OWN1/members/" + teammate.getId() + "/role")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.member))))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(post("/api/projects/OWN1/transfer")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new TransferAdminRequest(teammate.getId()))))
+        .andExpect(status().isOk());
+
+    entityManager.flush();
+    entityManager.clear();
+
+    Project reloaded = projectRepo.findByCodePrefix("OWN1").orElseThrow();
+    assertEquals(teammate.getId(), reloaded.getCreator().getId());
+    assertEquals(
+        ProjectRole.admin,
+        projectMemberRepo.findByProjectIdAndUserId(reloaded.getId(), teammate.getId()).orElseThrow().getRole());
+    assertEquals(
+        ProjectRole.member,
+        projectMemberRepo.findByProjectIdAndUserId(reloaded.getId(), admin.getId()).orElseThrow().getRole());
+
+    // Previous admin (now member) can leave even while project is archived
+    mockMvc.perform(post("/api/projects/OWN1/leave")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(get("/api/projects/OWN1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isForbidden());
+
+    // New admin can unarchive the project
+    mockMvc.perform(post("/api/projects/OWN1/unarchive")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("on_going"));
   }
 }
 

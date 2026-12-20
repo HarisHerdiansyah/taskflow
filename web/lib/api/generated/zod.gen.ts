@@ -62,6 +62,10 @@ export const zApiResponseProjectInfoResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zTransferAdminRequest = z.object({
+    targetUserId: z.string().uuid()
+});
+
 export const zCreateTicketStatusRequest = z.object({
     name: z.string().min(1).max(50),
     colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
@@ -189,6 +193,14 @@ export const zUpdateTicketStatusRequest = z.object({
     isDone: z.boolean().optional()
 });
 
+export const zUpdateMemberRoleRequest = z.object({
+    role: z.enum([
+        'admin',
+        'maintainer',
+        'member'
+    ])
+});
+
 export const zActiveSessionResponse = z.object({
     sessionId: z.string(),
     device: z.string(),
@@ -233,6 +245,7 @@ export const zApiResponseListProjectAggregateResponse = z.object({
 });
 
 export const zProjectMemberResponse = z.object({
+    userId: z.string().uuid(),
     userName: z.string(),
     email: z.string(),
     role: z.enum([
@@ -326,6 +339,17 @@ export const zUnarchiveProjectPath = z.object({
  */
 export const zUnarchiveProjectResponse = zApiResponseProjectInfoResponse;
 
+export const zTransferAdminBody = zTransferAdminRequest;
+
+export const zTransferAdminPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zTransferAdminResponse = zApiResponseVoid;
+
 export const zGetTicketStatusesPath = z.object({
     codePrefix: z.string()
 });
@@ -345,6 +369,15 @@ export const zCreateTicketStatusPath = z.object({
  * OK
  */
 export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
+
+export const zLeaveProjectPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zLeaveProjectResponse = zApiResponseVoid;
 
 export const zGetProjectInvitationsPath = z.object({
     codePrefix: z.string()
@@ -509,6 +542,18 @@ export const zUpdateTicketStatusPath = z.object({
  * OK
  */
 export const zUpdateTicketStatusResponse = zApiResponseTicketStatusResponse;
+
+export const zUpdateMemberRoleBody = zUpdateMemberRoleRequest;
+
+export const zUpdateMemberRolePath = z.object({
+    codePrefix: z.string(),
+    userId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zUpdateMemberRoleResponse = zApiResponseVoid;
 
 /**
  * OK

@@ -3,6 +3,7 @@ export { default as TicketContainer } from "./TicketContainer";
 export { default as KanbanBoard } from "./KanbanBoard";
 export { default as TicketDialog } from "./TicketDialog";
 export { default as ProjectDetailForm } from "./ProjectDetailForm";
+export { default as ProjectInvitations } from "./ProjectInvitations";
 export { default as ProjectMember } from "./ProjectMember";
 export { default as ProjectWorkflow } from "./ProjectWorkflow";
 export { default as AddMemberDialog } from "./AddMemberDialog";

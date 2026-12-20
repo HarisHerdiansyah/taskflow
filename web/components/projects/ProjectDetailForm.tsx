@@ -36,13 +36,13 @@ import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage, handleApiFormError } from "@/lib/api/errors";
 import type { ProjectInfoResponse } from "@/lib/api/generated";
 import {
-  getProjectInfoOptions,
   getProjectInfoQueryKey,
   getProjectListQueryKey,
   getProjectMembersOptions,
   unarchiveProjectMutation,
   updateProjectMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { projectInfoQueryOptions } from "./queries";
 import DeleteProjectDialog from "./DeleteProjectDialog";
 
 type ProjectStatus = ProjectInfoResponse["status"];
@@ -73,9 +73,7 @@ export default function ProjectDetailForm({
     [],
   );
 
-  const infoQuery = useQuery(
-    getProjectInfoOptions({ client: apiClient, path: { codePrefix } }),
-  );
+  const infoQuery = useQuery(projectInfoQueryOptions(codePrefix));
   const membersQuery = useQuery(
     getProjectMembersOptions({ client: apiClient, path: { codePrefix } }),
   );

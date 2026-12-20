@@ -21,6 +21,8 @@ import { getProjectMembersOptions } from "@/lib/api/generated/@tanstack/react-qu
 import AddMemberDialog from "./AddMemberDialog";
 import DeleteMemberDialog from "./DeleteMemberDialog";
 import LeaveProjectDialog from "./LeaveProjectDialog";
+import ProjectInvitations from "./ProjectInvitations";
+import { projectInfoQueryOptions } from "./queries";
 
 interface ProjectMemberProps {
   codePrefix: string;
@@ -52,10 +54,13 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
   const { data, isError, error } = useQuery(
     getProjectMembersOptions({ client: apiClient, path: { codePrefix } }),
   );
+  const infoQuery = useQuery(projectInfoQueryOptions(codePrefix));
 
   useEffect(() => {
     if (isError) {
-      toast.error(getApiErrorMessage(error, "Failed to fetch project members."));
+      toast.error(
+        getApiErrorMessage(error, "Failed to fetch project members."),
+      );
     }
   }, [isError, error]);
 
@@ -63,57 +68,65 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
   const isMaintainer = me?.role === "admin" || me?.role === "maintainer";
+  const isArchived = infoQuery.data?.data?.status === "archived";
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap justify-between items-center gap-2">
-          <CardTitle>Team Members</CardTitle>
-          <div className="flex flex-wrap gap-2">
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap justify-between items-center gap-2">
+            <CardTitle>Team Members</CardTitle>
             <LeaveProjectDialog role={me?.role as ProjectRole} />
-            {isMaintainer && <AddMemberDialog />}
           </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <Table className="table-fixed">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Joined</TableHead>
-              {isMaintainer && <TableHead>Action</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.map((m) => (
-              <TableRow key={m.email}>
-                <TableCell>
-                  {m.userName} {me?.userName === m.userName && "(You)"}
-                </TableCell>
-                <TableCell>{m.email}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant="outline"
-                    className={ROLE_BADGE_CONFIG[m.role].className}
-                  >
-                    {ROLE_BADGE_CONFIG[m.role].label}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {format(new Date(m.joinedAt), "dd MMM yyyy, HH:mm")}
-                </TableCell>
-                {isMaintainer && (
-                  <TableCell>
-                    {m.role === "member" && <DeleteMemberDialog />}
-                  </TableCell>
-                )}
+        </CardHeader>
+        <CardContent>
+          <Table className="table-fixed">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Joined</TableHead>
+                {isMaintainer && <TableHead>Action</TableHead>}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+            </TableHeader>
+            <TableBody>
+              {members.map((m) => (
+                <TableRow key={m.email}>
+                  <TableCell>
+                    {m.userName} {me?.userName === m.userName && "(You)"}
+                  </TableCell>
+                  <TableCell>{m.email}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="outline"
+                      className={ROLE_BADGE_CONFIG[m.role].className}
+                    >
+                      {ROLE_BADGE_CONFIG[m.role].label}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {format(new Date(m.joinedAt), "dd MMM yyyy, HH:mm")}
+                  </TableCell>
+                  {isMaintainer && (
+                    <TableCell>
+                      {m.role === "member" && <DeleteMemberDialog />}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {isMaintainer && (
+        <ProjectInvitations
+          codePrefix={codePrefix}
+          isArchived={isArchived}
+          enabled={isMaintainer}
+        />
+      )}
+    </div>
   );
 }

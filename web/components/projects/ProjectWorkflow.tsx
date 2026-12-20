@@ -17,12 +17,12 @@ import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import type { TicketStatusResponse } from "@/lib/api/generated";
 import {
-  getProjectInfoOptions,
   getProjectMembersOptions,
   getTicketStatusesOptions,
   getTicketStatusesQueryKey,
   reorderTicketStatusesMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { projectInfoQueryOptions } from "./queries";
 import DeleteStatusDialog from "./DeleteStatusDialog";
 import WorkflowStatusDialog from "./WorkflowStatusDialog";
 
@@ -44,9 +44,7 @@ export default function ProjectWorkflow({ codePrefix }: ProjectWorkflowProps) {
   const membersQuery = useQuery(
     getProjectMembersOptions({ client: apiClient, path: { codePrefix } }),
   );
-  const infoQuery = useQuery(
-    getProjectInfoOptions({ client: apiClient, path: { codePrefix } }),
-  );
+  const infoQuery = useQuery(projectInfoQueryOptions(codePrefix));
 
   useEffect(() => {
     if (statusesQuery.isError) {

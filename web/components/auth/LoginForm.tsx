@@ -39,13 +39,11 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 interface LoginFormProps {
   onSuccess?: () => void;
   defaultEmail?: string;
-  redirectTo?: string;
 }
 
 export default function LoginForm({
   onSuccess,
   defaultEmail = "",
-  redirectTo = "/dashboard",
 }: LoginFormProps) {
   const router = useRouter();
 
@@ -62,15 +60,9 @@ export default function LoginForm({
     onSuccess: (data) => {
       toast.success(data?.message ?? "Login success.");
       onSuccess?.();
-      router.replace(redirectTo);
     },
     onError: (error, variables) => {
-      handleApiFormError(
-        error,
-        variables.body,
-        form.setError,
-        "Login failed",
-      );
+      handleApiFormError(error, variables.body, form.setError, "Login failed");
     },
   });
 

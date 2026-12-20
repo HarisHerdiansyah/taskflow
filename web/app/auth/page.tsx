@@ -13,10 +13,9 @@ function AuthTabs() {
   const token = params.get("token");
   const email = params.get("email") ?? "";
   const [activeTab, setActiveTab] = useState<string>(
-    params.get("tab") === "register" ? "register" : "login"
+    params.get("tab") === "register" ? "register" : "login",
   );
   const [checkingSession, setCheckingSession] = useState(true);
-  // Invitation flow: redirect back to invitation confirmation after login/register
   const redirectTo = token ? `/invitations/${token}` : "/dashboard";
 
   useEffect(() => {
@@ -59,17 +58,14 @@ function AuthTabs() {
           </TabsList>
           <TabsContent value="login">
             <LoginForm
-              onSuccess={() => {}}
+              onSuccess={() => router.replace(redirectTo)}
               defaultEmail={email}
-              redirectTo={redirectTo}
             />
           </TabsContent>
           <TabsContent value="register">
             <RegisterForm
               defaultEmail={email}
-              onSuccess={() =>
-                token ? router.push(redirectTo) : setActiveTab("login")
-              }
+              onSuccess={() => setActiveTab("login")}
             />
           </TabsContent>
         </Tabs>

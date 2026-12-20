@@ -15,16 +15,89 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ensureSession } from "@/lib/api/client";
+import { apiClient, ensureSession } from "@/lib/api/client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  getInvitationInfoOptions,
+  acceptInvitationMutation,
+  declineInvitationMutation,
+  getProjectListQueryKey,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 
-// TODO: Replace with real invitation query by token.
-const MOCK_INVITATION = {
-  projectName: "MEA Project",
-  inviter: "Jane Smith",
-  email: "invitee@example.com",
-  role: "MEMBER" as const,
-  status: "PENDING" as "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED",
-};
+function ActionFooter({
+  isLoggedIn,
+  authQuery,
+  token,
+}: {
+  isLoggedIn: boolean;
+  authQuery: string;
+  token: string;
+}) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+
+  const acceptMutate = useMutation({
+    ...acceptInvitationMutation({ client: apiClient }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
+        queryKey: getProjectListQueryKey({ client: apiClient }),
+      });
+      toast.success(data.message ?? "Invitation accepted.");
+      router.replace("/dashboard");
+    },
+    onError: (error) => {
+      toast.error(error.message ?? "Something bad happen.");
+    },
+  });
+
+  const declineMutate = useMutation({
+    ...declineInvitationMutation({ client: apiClient }),
+    onSuccess: (data) => {
+      toast.success(data.message ?? "Invitation accepted.");
+      router.replace("/dashboard");
+    },
+    onError: (error) => {
+      toast.error(error.message ?? "Something bad happen.");
+    },
+  });
+
+  if (isLoggedIn) {
+    null;
+    return (
+      <div className="flex w-full gap-2">
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => declineMutate.mutate({ path: { token } })}
+        >
+          Decline
+        </Button>
+        <Button
+          className="flex-1"
+          onClick={() => acceptMutate.mutate({ path: { token } })}
+        >
+          Accept Invitation
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">
+        Please log in or sign up first to respond to this invitation.
+      </p>
+      <div className="flex w-full gap-2">
+        <Button asChild variant="outline" className="flex-1">
+          <Link href={`/auth?tab=login&${authQuery}`}>Login</Link>
+        </Button>
+        <Button asChild className="flex-1">
+          <Link href={`/auth?tab=register&${authQuery}`}>Register</Link>
+        </Button>
+      </div>
+    </>
+  );
+}
 
 export default function InvitationPage({
   params,
@@ -32,10 +105,12 @@ export default function InvitationPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = use(params);
-  const router = useRouter();
-  const [loading, setLoading] = useState<"accept" | "decline" | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
-  const inv = MOCK_INVITATION;
+  const invitationInfoQuery = useQuery({
+    ...getInvitationInfoOptions({ client: apiClient, path: { token } }),
+  });
+
+  const invitationInfo = invitationInfoQuery.data?.data ?? null;
 
   useEffect(() => {
     let active = true;
@@ -54,20 +129,7 @@ export default function InvitationPage({
     };
   }, []);
 
-  const respond = async (action: "accept" | "decline") => {
-    setLoading(action);
-    // TODO: Call API accept/decline endpoint
-    await new Promise((r) => setTimeout(r, 600));
-    if (action === "accept") {
-      toast("Successfully joined project");
-      router.push("/projects/1");
-    } else {
-      toast("Invitation declined");
-      router.push("/dashboard");
-    }
-  };
-
-  const authQuery = `token=${encodeURIComponent(token)}&email=${encodeURIComponent(inv.email)}`;
+  const authQuery = `token=${encodeURIComponent(token)}&email=${encodeURIComponent(invitationInfo?.email as string)}`;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
@@ -75,69 +137,59 @@ export default function InvitationPage({
         <CardHeader>
           <CardTitle>Project Invitation</CardTitle>
           <CardDescription>
-            {inv.inviter} has invited you to join.
+            {invitationInfo?.inviterName} has invited you to join.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Project</span>
-            <span className="font-medium">{inv.projectName}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Inviter</span>
-            <span>{inv.inviter}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Role</span>
-            <Badge variant="secondary">{inv.role}</Badge>
-          </div>
-          {inv.status !== "PENDING" && (
-            <p className="text-destructive">
-              This invitation is no longer valid ({inv.status}).
+          {isLoggedIn === null ? (
+            <div className="flex w-full justify-center py-2">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : invitationInfo ? (
+            <>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Project</span>
+                <span className="font-medium">
+                  {invitationInfo?.projectName}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Inviter</span>
+                <span>{invitationInfo?.inviterName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Role</span>
+                <Badge variant="secondary" className="uppercase">
+                  {invitationInfo?.role}
+                </Badge>
+              </div>
+              {invitationInfo?.status === "Expired" && (
+                <p className="text-destructive text-center">
+                  This invitation is has been expired.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-destructive text-center">
+              This invitation is no longer available.
             </p>
           )}
         </CardContent>
         <CardFooter className="flex flex-col gap-2">
-          {inv.status !== "PENDING" ? (
-            <Button asChild className="w-full">
-              <Link href="/dashboard">Go to Dashboard</Link>
-            </Button>
-          ) : isLoggedIn === null ? (
+          {isLoggedIn === null ? (
             <div className="flex w-full justify-center py-2">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
-          ) : isLoggedIn ? (
-            <div className="flex w-full gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                disabled={loading !== null}
-                onClick={() => respond("decline")}
-              >
-                Decline
-              </Button>
-              <Button
-                className="flex-1"
-                disabled={loading !== null}
-                onClick={() => respond("accept")}
-              >
-                Accept Invitation
-              </Button>
-            </div>
+          ) : invitationInfo?.status === "Active" ? (
+            <ActionFooter
+              isLoggedIn={isLoggedIn}
+              authQuery={authQuery}
+              token={token}
+            />
           ) : (
-            <>
-              <p className="text-xs text-muted-foreground">
-                Please log in or sign up first to respond to this invitation.
-              </p>
-              <div className="flex w-full gap-2">
-                <Button asChild variant="outline" className="flex-1">
-                  <Link href={`/auth?tab=login&${authQuery}`}>Login</Link>
-                </Button>
-                <Button asChild className="flex-1">
-                  <Link href={`/auth?tab=register&${authQuery}`}>Register</Link>
-                </Button>
-              </div>
-            </>
+            <Button asChild className="w-full">
+              <Link href="/dashboard">Go to Dashboard</Link>
+            </Button>
           )}
         </CardFooter>
       </Card>

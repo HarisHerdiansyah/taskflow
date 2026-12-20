@@ -92,7 +92,7 @@ export default function AddMemberDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button className="cursor-pointer" disabled={disabled}>
+        <Button disabled={disabled}>
           <Plus />
           Invite Member
         </Button>

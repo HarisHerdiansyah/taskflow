@@ -15,13 +15,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Kanban, LogOut, User } from "lucide-react";
 import { logoutMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { apiClient, clearAccessToken } from "@/lib/api/client";
+import { apiClient, clearAccessToken, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
   const queryClient = useQueryClient();
+  const currentUser = getCurrentUser();
 
   const logoutMutate = useMutation({
     ...logoutMutation({ client: apiClient }),
@@ -59,11 +60,10 @@ export default function Navbar() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon"
-                className="rounded-full cursor-pointer"
+                className="rounded-full max-w-48"
               >
                 <User className="h-5 w-5" color="black" />
-                <span className="sr-only">Toggle user menu</span>
+                <span>@{currentUser?.username}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

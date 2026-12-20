@@ -90,7 +90,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="flex items-center gap-2 h-auto p-1 cursor-pointer"
+                    className="flex items-center gap-2 h-auto p-1"
                   >
                     <Avatar className="h-6 w-6">
                       <AvatarImage
@@ -147,7 +147,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="flex items-center gap-2 h-auto p-1 cursor-pointer"
+                    className="flex items-center gap-2 h-auto p-1"
                   >
                     {priorityIcons[priority] || priorityIcons.MEDIUM}
                     <span className="text-sm">{priority}</span>

@@ -162,7 +162,6 @@ export default function ProjectInvitations({
                     </TableCell>
                     <TableCell>
                       <Button
-                        className="cursor-pointer"
                         type="button"
                         variant="ghost"
                         size="icon"

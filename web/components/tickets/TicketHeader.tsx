@@ -81,7 +81,11 @@ export default function TicketHeader({ ticket }: TicketHeaderProps) {
                 <DropdownMenuItem
                   key={option}
                   onClick={() => setStatus(option)}
-                  className={option === status ? "bg-accent font-medium" : ""}
+                  className={
+                    option === status
+                      ? "bg-accent font-medium cursor-pointer"
+                      : "cursor-pointer"
+                  }
                 >
                   {option}
                 </DropdownMenuItem>

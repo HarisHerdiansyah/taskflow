@@ -93,7 +93,7 @@ export default function ProjectDialog({ onSuccess }: ProjectDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="cursor-pointer">
+        <Button>
           <Plus />
           Create Project
         </Button>

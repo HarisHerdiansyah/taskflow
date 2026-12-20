@@ -18,7 +18,7 @@ export default function DeleteMemberDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="icon" variant="destructive" className="cursor-pointer">
+        <Button size="icon" variant="destructive">
           <Trash />
         </Button>
       </DialogTrigger>
@@ -28,10 +28,10 @@ export default function DeleteMemberDialog() {
         </DialogHeader>
         <p>This member will be removed from the project.</p>
         <DialogFooter>
-          <Button variant="secondary" className="cursor-pointer" onClick={() => setOpen(false)}>
+          <Button variant="secondary" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button variant="destructive" className="cursor-pointer" onClick={() => setOpen(false)}>
+          <Button variant="destructive" onClick={() => setOpen(false)}>
             Remove
           </Button>
         </DialogFooter>

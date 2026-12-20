@@ -62,7 +62,6 @@ function ActionFooter({
   });
 
   if (isLoggedIn) {
-    null;
     return (
       <div className="flex w-full gap-2">
         <Button

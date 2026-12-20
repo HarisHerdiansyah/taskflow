@@ -15,18 +15,48 @@ import {
 } from "@/components/ui/dialog";
 import { LogOut } from "lucide-react";
 import type { ProjectMemberResponse } from "@/lib/api/generated";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  leaveProjectMutation,
+  getProjectListQueryKey,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
+import { apiClient } from "@/lib/api/client";
 
 type ProjectRole = ProjectMemberResponse["role"];
 
-export default function LeaveProjectDialog({ role }: { role: ProjectRole }) {
+interface LeaveProjectDialogProps {
+  role: ProjectRole;
+  codePrefix: string;
+}
+
+export default function LeaveProjectDialog({
+  role,
+  codePrefix,
+}: LeaveProjectDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const isMaintainer = role === "admin" || role === "maintainer";
+  const queryClient = useQueryClient();
+
+  const leaveProjectMutate = useMutation({
+    ...leaveProjectMutation({ client: apiClient }),
+    onSuccess: (data) => {
+      toast.success(data.message ?? "Successfully leave from project.");
+      router.replace("/dashboard");
+      queryClient.invalidateQueries({
+        queryKey: getProjectListQueryKey(),
+      });
+    },
+    onError: (error) => {
+      toast.error(
+        error.message ?? "Can't leave from project. Something wrong.",
+      );
+    },
+  });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" disabled={isMaintainer}>
+        <Button variant="outline" disabled={role === "admin"}>
           <LogOut />
           Leave Project
         </Button>
@@ -44,12 +74,7 @@ export default function LeaveProjectDialog({ role }: { role: ProjectRole }) {
           </Button>
           <Button
             variant="destructive"
-            onClick={() => {
-              // TODO: Call API leave endpoint
-              toast("You have left the project");
-              setOpen(false);
-              router.push("/dashboard");
-            }}
+            onClick={() => leaveProjectMutate.mutate({ path: { codePrefix } })}
           >
             Leave
           </Button>

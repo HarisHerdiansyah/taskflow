@@ -103,7 +103,7 @@ export default function AddMemberDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            className="space-y-4 my-10"
+            className="space-y-4 mt-4"
             onSubmit={form.handleSubmit(onSubmit)}
           >
             <FormField

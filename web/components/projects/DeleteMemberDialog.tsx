@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Trash } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 export default function DeleteMemberDialog() {
   const [open, setOpen] = useState(false);
@@ -18,8 +18,8 @@ export default function DeleteMemberDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="icon" variant="destructive">
-          <Trash />
+        <Button size="icon" variant="ghost">
+          <Trash2 className="h-4 w-4 text-destructive" />
         </Button>
       </DialogTrigger>
       <DialogContent>

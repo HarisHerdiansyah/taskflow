@@ -8,6 +8,6 @@ export { default as ProjectMember } from "./ProjectMember";
 export { default as ProjectWorkflow } from "./ProjectWorkflow";
 export { default as AddMemberDialog } from "./AddMemberDialog";
 export { default as DeleteMemberDialog } from "./DeleteMemberDialog";
-export { default as TransferMaintainerDialog } from "./TransferMaintainerDialog";
+export { default as TransferAdminDialog } from "./TransferAdminDialog";
 export { default as LeaveProjectDialog } from "./LeaveProjectDialog";
 export { default as DeleteProjectDialog } from "./DeleteProjectDialog";

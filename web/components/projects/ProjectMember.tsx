@@ -18,10 +18,11 @@ import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import type { ProjectMemberResponse } from "@/lib/api/generated";
 import { getProjectMembersOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
-import AddMemberDialog from "./AddMemberDialog";
 import DeleteMemberDialog from "./DeleteMemberDialog";
 import LeaveProjectDialog from "./LeaveProjectDialog";
+import ManageRoleDropdown from "./ManageRoleDropdown";
 import ProjectInvitations from "./ProjectInvitations";
+import TransferAdminDialog from "./TransferAdminDialog";
 import { projectInfoQueryOptions } from "./queries";
 
 interface ProjectMemberProps {
@@ -67,6 +68,7 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
   const members = data?.data ?? [];
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
+  const restMember = members.filter((m) => m.userId !== me?.userId);
   const isMaintainer = me?.role === "admin" || me?.role === "maintainer";
   const isArchived = infoQuery.data?.data?.status === "archived";
 
@@ -76,11 +78,22 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
         <CardHeader>
           <div className="flex flex-wrap justify-between items-center gap-2">
             <CardTitle>Team Members</CardTitle>
-            <LeaveProjectDialog role={me?.role as ProjectRole} />
+            <div className="flex flex-wrap gap-2">
+              {me?.role === "admin" && (
+                <TransferAdminDialog
+                  codePrefix={codePrefix}
+                  members={restMember}
+                />
+              )}
+              <LeaveProjectDialog
+                role={me?.role as ProjectRole}
+                codePrefix={codePrefix}
+              />
+            </div>
           </div>
         </CardHeader>
         <CardContent>
-          <Table className="table-fixed">
+          <Table className="table-auto">
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -110,7 +123,19 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
                   </TableCell>
                   {isMaintainer && (
                     <TableCell>
-                      {m.role === "member" && <DeleteMemberDialog />}
+                      {m.role !== "admin" && (
+                        <div className="flex items-center gap-1">
+                          {me?.role === "admin" && (
+                            <ManageRoleDropdown
+                              codePrefix={codePrefix}
+                              currentRole={m.role}
+                              userId={m.userId}
+                              disabled={isArchived}
+                            />
+                          )}
+                          <DeleteMemberDialog />
+                        </div>
+                      )}
                     </TableCell>
                   )}
                 </TableRow>

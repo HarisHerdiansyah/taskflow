@@ -112,7 +112,7 @@ export default function ProjectInvitations({
         </div>
       </CardHeader>
       <CardContent>
-        <Table className="table-fixed">
+        <Table className="table-auto">
           <TableHeader>
             <TableRow>
               <TableHead>Email</TableHead>

@@ -247,9 +247,9 @@ public class ProjectService {
       throw new ForbiddenException("Maintainers can only kick regular members.");
     }
 
-    // TODO(ticket): Once the ticket module and nullable assignee_id schema update
-    // are implemented, unassign (or reassign) any project tickets currently
-    // assigned to targetUserId before deleting this membership record.
+    // TODO(ticket): tickets.reporter_id and tickets.assignee_id now reference
+    // project_members(id) with ON DELETE SET NULL at the DB level; optionally
+    // clear assigned_at for unassigned project tickets when the ticket module is built.
     projectMemberRepo.delete(targetMembership);
   }
 

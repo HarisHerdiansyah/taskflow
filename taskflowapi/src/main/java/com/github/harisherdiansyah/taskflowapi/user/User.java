@@ -10,7 +10,6 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
-import com.github.harisherdiansyah.taskflowapi.ticket.Ticket;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -34,7 +33,7 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"createdProjects", "projectMemberships", "reportedTickets", "assignedTickets"})
+@ToString(exclude = {"createdProjects", "projectMemberships"})
 @Table(name = "users")
 public class User {
 
@@ -68,14 +67,6 @@ public class User {
   @Builder.Default
   @OneToMany(mappedBy = "user")
   private List<ProjectMember> projectMemberships = new ArrayList<>();
-
-  @Builder.Default
-  @OneToMany(mappedBy = "reporter")
-  private List<Ticket> reportedTickets = new ArrayList<>();
-
-  @Builder.Default
-  @OneToMany(mappedBy = "assignee")
-  private List<Ticket> assignedTickets = new ArrayList<>();
 
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)

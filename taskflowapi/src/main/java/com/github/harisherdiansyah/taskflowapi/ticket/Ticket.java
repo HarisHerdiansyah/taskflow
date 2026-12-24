@@ -9,7 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 import com.github.harisherdiansyah.taskflowapi.project.Project;
-import com.github.harisherdiansyah.taskflowapi.user.User;
+import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,6 +22,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -38,7 +40,9 @@ import lombok.ToString;
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
 @ToString(exclude = {"project", "ticketStatus", "reporter", "assignee"})
-@Table(name = "tickets")
+@Table(
+    name = "tickets",
+    uniqueConstraints = @UniqueConstraint(name = "ticket_code_unq", columnNames = {"project_id", "code"}))
 public class Ticket {
 
   @Id
@@ -53,13 +57,13 @@ public class Ticket {
   @JoinColumn(name = "ticket_status_id", nullable = false)
   private TicketStatus ticketStatus;
 
-  @ManyToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "reported_id", nullable = false)
-  private User reporter;
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "reporter_id")
+  private ProjectMember reporter;
 
-  @ManyToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "assignee_id", nullable = false)
-  private User assignee;
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "assignee_id")
+  private ProjectMember assignee;
 
   @Column(nullable = false, length = 50)
   private String code;
@@ -76,7 +80,7 @@ public class Ticket {
   @Column(nullable = false, columnDefinition = "ticket_priority")
   private TicketPriority priority;
 
-  @Column(name = "assigned_at", nullable = false)
+  @Column(name = "assigned_at")
   private OffsetDateTime assignedAt;
 
   @Column(name = "due_date", nullable = false)
@@ -85,6 +89,11 @@ public class Ticket {
   @Builder.Default
   @Column(name = "is_visible_to_member", nullable = false)
   private boolean isVisibleToMember = true;
+
+  @Builder.Default
+  @Version
+  @Column(nullable = false)
+  private int version = 0;
 
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)

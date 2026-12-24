@@ -104,42 +104,56 @@ export default function ProjectMember({ codePrefix }: ProjectMemberProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.map((m) => (
-                <TableRow key={m.email}>
-                  <TableCell>
-                    {m.userName} {me?.userName === m.userName && "(You)"}
-                  </TableCell>
-                  <TableCell>{m.email}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={ROLE_BADGE_CONFIG[m.role].className}
-                    >
-                      {ROLE_BADGE_CONFIG[m.role].label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {format(new Date(m.joinedAt), "dd MMM yyyy, HH:mm")}
-                  </TableCell>
-                  {isMaintainer && (
+              {members.map((m) => {
+                const canKick =
+                  me?.role === "admin"
+                    ? m.role !== "admin"
+                    : me?.role === "maintainer" && m.role === "member";
+
+                return (
+                  <TableRow key={m.email}>
                     <TableCell>
-                      {m.role !== "admin" && (
-                        <div className="flex items-center gap-1">
-                          {me?.role === "admin" && (
-                            <ManageRoleDropdown
-                              codePrefix={codePrefix}
-                              currentRole={m.role}
-                              userId={m.userId}
-                              disabled={isArchived}
-                            />
-                          )}
-                          <DeleteMemberDialog />
-                        </div>
-                      )}
+                      {m.userName} {me?.userName === m.userName && "(You)"}
                     </TableCell>
-                  )}
-                </TableRow>
-              ))}
+                    <TableCell>{m.email}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={ROLE_BADGE_CONFIG[m.role].className}
+                      >
+                        {ROLE_BADGE_CONFIG[m.role].label}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {format(new Date(m.joinedAt), "dd MMM yyyy, HH:mm")}
+                    </TableCell>
+                    {isMaintainer && (
+                      <TableCell>
+                        {m.role !== "admin" && (
+                          <div className="flex items-center gap-1">
+                            {me?.role === "admin" && (
+                              <ManageRoleDropdown
+                                codePrefix={codePrefix}
+                                currentRole={m.role}
+                                userId={m.userId}
+                                disabled={isArchived}
+                              />
+                            )}
+                            {canKick && (
+                              <DeleteMemberDialog
+                                codePrefix={codePrefix}
+                                userId={m.userId}
+                                memberName={m.userName}
+                                disabled={isArchived}
+                              />
+                            )}
+                          </div>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>

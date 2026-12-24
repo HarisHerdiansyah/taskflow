@@ -177,6 +177,7 @@ class AuthenticationServiceTest {
         .email("haris@example.com")
         .build();
     Authentication auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+    when(authRepo.existsByEmail("haris@example.com")).thenReturn(true);
     when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
 
     LoginResult result = authService.login(new LoginRequest("haris@example.com", "Str0ng!Pass"));
@@ -199,6 +200,18 @@ class AuthenticationServiceTest {
         startsWith(userId.toString() + "\n"),
         eq(Duration.ofMillis(REFRESH_EXP_MS)));
     verify(setOperations).add("user-sessions:" + userId, rtJti);
+  }
+
+  @Test
+  void login_throwsNotFoundWhenEmailDoesNotExist() {
+    when(authRepo.existsByEmail("missing@example.com")).thenReturn(false);
+
+    DataNotFoundException ex = assertThrows(
+        DataNotFoundException.class,
+        () -> authService.login(new LoginRequest("missing@example.com", "Str0ng!Pass")));
+
+    assertEquals("No account found with that email address.", ex.getMessage());
+    verify(authenticationManager, never()).authenticate(any());
   }
 
   @Test
@@ -444,15 +457,17 @@ class AuthenticationServiceTest {
         .build();
 
     when(authRepo.findByEmail("missing@example.com")).thenReturn(Optional.empty());
-    assertThrows(
-        BadRequestException.class,
+    DataNotFoundException missingEx = assertThrows(
+        DataNotFoundException.class,
         () -> authService.resendVerification(new ResendVerificationRequest("missing@example.com", "Str0ng!Pass")));
+    assertEquals("No account found with that email address.", missingEx.getMessage());
 
     when(authRepo.findByEmail("verified@example.com")).thenReturn(Optional.of(verifiedUser));
     when(passwordEncoder.matches("Wrong!Pass", "hashed-pass")).thenReturn(false);
-    assertThrows(
+    BadRequestException wrongPasswordEx = assertThrows(
         BadRequestException.class,
         () -> authService.resendVerification(new ResendVerificationRequest("verified@example.com", "Wrong!Pass")));
+    assertEquals("Incorrect password. Please try again.", wrongPasswordEx.getMessage());
 
     when(passwordEncoder.matches("Str0ng!Pass", "hashed-pass")).thenReturn(true);
     assertThrows(

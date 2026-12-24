@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -116,7 +117,10 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ApiResponse<Void>> handleAuthentication(
       AuthenticationException ex,
       HttpServletRequest request) {
-    return buildErrorResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(), null, request);
+    String message = ex instanceof BadCredentialsException
+        ? "Incorrect password. Please try again."
+        : ex.getMessage();
+    return buildErrorResponse(HttpStatus.UNAUTHORIZED, message, null, request);
   }
 
   @ExceptionHandler(AccessDeniedException.class)

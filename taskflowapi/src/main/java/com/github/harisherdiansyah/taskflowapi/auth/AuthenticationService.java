@@ -112,11 +112,11 @@ public class AuthenticationService {
   public void resendVerification(ResendVerificationRequest resendVerificationRequest) {
     String email = resendVerificationRequest.email();
     User user = authRepo.findByEmail(email)
-        .orElseThrow(() -> new BadRequestException("Invalid email or password."));
+        .orElseThrow(() -> new DataNotFoundException("No account found with that email address."));
 
     String rawPassword = resendVerificationRequest.password();
     if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
-      throw new BadRequestException("Invalid email or password.");
+      throw new BadRequestException("Incorrect password. Please try again.");
     }
 
     if (user.isVerified()) {
@@ -151,6 +151,10 @@ public class AuthenticationService {
   public LoginResult login(LoginRequest loginRequest, String userAgent, String ipAddress) {
     String email = loginRequest.email();
     String password = loginRequest.password();
+
+    if (!authRepo.existsByEmail(email)) {
+      throw new DataNotFoundException("No account found with that email address.");
+    }
 
     UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(email, password);
     Authentication authentication = authenticationManager.authenticate(authenticationToken);

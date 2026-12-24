@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
@@ -159,6 +160,22 @@ class GlobalExceptionHandlerTest {
     assertFalse(body.isSuccess());
     assertEquals(403, body.getStatus());
     assertEquals("Please verify your email before logging in.", body.getMessage());
+  }
+
+  @Test
+  void handleAuthentication_mapsBadCredentialsToSemanticMessage() {
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
+
+    ResponseEntity<ApiResponse<Void>> response = handler.handleAuthentication(
+        new BadCredentialsException("Bad credentials"),
+        request);
+
+    assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    ApiResponse<Void> body = response.getBody();
+    assertNotNull(body);
+    assertFalse(body.isSuccess());
+    assertEquals(401, body.getStatus());
+    assertEquals("Incorrect password. Please try again.", body.getMessage());
   }
 
   private static final class SampleController {

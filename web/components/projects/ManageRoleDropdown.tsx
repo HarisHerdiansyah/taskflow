@@ -57,8 +57,8 @@ export default function ManageRoleDropdown({
   function handleRoleChange(role: "maintainer" | "member") {
     if (isDisabled || currentRole === role) return;
     updateRoleMutate.mutate({
-      path: { codePrefix, userId },
-      body: { role },
+      path: { codePrefix },
+      body: { userId, role },
     });
   }
 

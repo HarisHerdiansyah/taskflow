@@ -29,6 +29,24 @@ export type TicketStatusResponse = {
     ticketCount?: number;
 };
 
+export type CreateTicketStatusRequest = {
+    name: string;
+    colorHex: string;
+    isDone?: boolean;
+};
+
+export type ApiResponseTicketStatusResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: TicketStatusResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
 export type NewProjectRequest = {
     name: string;
     codePrefix: string;
@@ -69,26 +87,13 @@ export type TransferAdminRequest = {
     targetUserId: string;
 };
 
-export type CreateTicketStatusRequest = {
-    name: string;
-    colorHex: string;
-    isDone?: boolean;
-};
-
-export type ApiResponseTicketStatusResponse = {
-    success: boolean;
-    status: number;
-    message: string;
-    data?: TicketStatusResponse;
-    errors?: {
-        [key: string]: string;
-    };
-    path?: string;
-    timestamp: string;
-};
-
 export type KickMemberRequest = {
     userId: string;
+};
+
+export type UpdateMemberRoleRequest = {
+    userId: string;
+    role: 'admin' | 'maintainer' | 'member';
 };
 
 export type CreateInvitationRequest = {
@@ -158,6 +163,12 @@ export type ForgotPasswordRequest = {
     email: string;
 };
 
+export type UpdateTicketStatusRequest = {
+    name: string;
+    colorHex: string;
+    isDone?: boolean;
+};
+
 export type UpdateProfileRequest = {
     firstName: string;
     lastName: string;
@@ -195,16 +206,6 @@ export type UpdateProjectRequest = {
     name: string;
     description: string;
     status: 'on_hold' | 'on_going' | 'archived' | 'done';
-};
-
-export type UpdateTicketStatusRequest = {
-    name: string;
-    colorHex: string;
-    isDone?: boolean;
-};
-
-export type UpdateMemberRoleRequest = {
-    role: 'admin' | 'maintainer' | 'member';
 };
 
 export type ActiveSessionResponse = {
@@ -320,7 +321,7 @@ export type ReorderTicketStatusesData = {
         codePrefix: string;
     };
     query?: never;
-    url: '/api/projects/{codePrefix}/statuses/reorder';
+    url: '/api/workflows/{codePrefix}/reorder';
 };
 
 export type ReorderTicketStatusesResponses = {
@@ -331,6 +332,42 @@ export type ReorderTicketStatusesResponses = {
 };
 
 export type ReorderTicketStatusesResponse = ReorderTicketStatusesResponses[keyof ReorderTicketStatusesResponses];
+
+export type GetTicketStatusesData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/workflows/{codePrefix}';
+};
+
+export type GetTicketStatusesResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListTicketStatusResponse;
+};
+
+export type GetTicketStatusesResponse = GetTicketStatusesResponses[keyof GetTicketStatusesResponses];
+
+export type CreateTicketStatusData = {
+    body: CreateTicketStatusRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/workflows/{codePrefix}';
+};
+
+export type CreateTicketStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketStatusResponse;
+};
+
+export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
 
 export type GetProjectListData = {
     body?: never;
@@ -400,42 +437,6 @@ export type TransferAdminResponses = {
 
 export type TransferAdminResponse = TransferAdminResponses[keyof TransferAdminResponses];
 
-export type GetTicketStatusesData = {
-    body?: never;
-    path: {
-        codePrefix: string;
-    };
-    query?: never;
-    url: '/api/projects/{codePrefix}/statuses';
-};
-
-export type GetTicketStatusesResponses = {
-    /**
-     * OK
-     */
-    200: ApiResponseListTicketStatusResponse;
-};
-
-export type GetTicketStatusesResponse = GetTicketStatusesResponses[keyof GetTicketStatusesResponses];
-
-export type CreateTicketStatusData = {
-    body: CreateTicketStatusRequest;
-    path: {
-        codePrefix: string;
-    };
-    query?: never;
-    url: '/api/projects/{codePrefix}/statuses';
-};
-
-export type CreateTicketStatusResponses = {
-    /**
-     * OK
-     */
-    200: ApiResponseTicketStatusResponse;
-};
-
-export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
-
 export type KickProjectMemberData = {
     body: KickMemberRequest;
     path: {
@@ -453,6 +454,24 @@ export type KickProjectMemberResponses = {
 };
 
 export type KickProjectMemberResponse = KickProjectMemberResponses[keyof KickProjectMemberResponses];
+
+export type UpdateMemberRoleData = {
+    body: UpdateMemberRoleRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/members/change-role';
+};
+
+export type UpdateMemberRoleResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type UpdateMemberRoleResponse = UpdateMemberRoleResponses[keyof UpdateMemberRoleResponses];
 
 export type LeaveProjectData = {
     body?: never;
@@ -672,6 +691,46 @@ export type ForgotPasswordResponses = {
 
 export type ForgotPasswordResponse = ForgotPasswordResponses[keyof ForgotPasswordResponses];
 
+export type DeleteTicketStatusData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+        statusId: string;
+    };
+    query?: {
+        targetStatusId?: string;
+    };
+    url: '/api/workflows/{codePrefix}/{statusId}';
+};
+
+export type DeleteTicketStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type DeleteTicketStatusResponse = DeleteTicketStatusResponses[keyof DeleteTicketStatusResponses];
+
+export type UpdateTicketStatusData = {
+    body: UpdateTicketStatusRequest;
+    path: {
+        codePrefix: string;
+        statusId: string;
+    };
+    query?: never;
+    url: '/api/workflows/{codePrefix}/{statusId}';
+};
+
+export type UpdateTicketStatusResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketStatusResponse;
+};
+
+export type UpdateTicketStatusResponse = UpdateTicketStatusResponses[keyof UpdateTicketStatusResponses];
+
 export type GetCurrentUserProfileData = {
     body?: never;
     path?: never;
@@ -773,65 +832,6 @@ export type UpdateProjectResponses = {
 };
 
 export type UpdateProjectResponse = UpdateProjectResponses[keyof UpdateProjectResponses];
-
-export type DeleteTicketStatusData = {
-    body?: never;
-    path: {
-        codePrefix: string;
-        statusId: string;
-    };
-    query?: {
-        targetStatusId?: string;
-    };
-    url: '/api/projects/{codePrefix}/statuses/{statusId}';
-};
-
-export type DeleteTicketStatusResponses = {
-    /**
-     * OK
-     */
-    200: ApiResponseVoid;
-};
-
-export type DeleteTicketStatusResponse = DeleteTicketStatusResponses[keyof DeleteTicketStatusResponses];
-
-export type UpdateTicketStatusData = {
-    body: UpdateTicketStatusRequest;
-    path: {
-        codePrefix: string;
-        statusId: string;
-    };
-    query?: never;
-    url: '/api/projects/{codePrefix}/statuses/{statusId}';
-};
-
-export type UpdateTicketStatusResponses = {
-    /**
-     * OK
-     */
-    200: ApiResponseTicketStatusResponse;
-};
-
-export type UpdateTicketStatusResponse = UpdateTicketStatusResponses[keyof UpdateTicketStatusResponses];
-
-export type UpdateMemberRoleData = {
-    body: UpdateMemberRoleRequest;
-    path: {
-        codePrefix: string;
-        userId: string;
-    };
-    query?: never;
-    url: '/api/projects/{codePrefix}/members/{userId}/role';
-};
-
-export type UpdateMemberRoleResponses = {
-    /**
-     * OK
-     */
-    200: ApiResponseVoid;
-};
-
-export type UpdateMemberRoleResponse = UpdateMemberRoleResponses[keyof UpdateMemberRoleResponses];
 
 export type RevokeAllSessionsData = {
     body?: never;

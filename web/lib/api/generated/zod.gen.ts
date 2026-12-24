@@ -25,6 +25,22 @@ export const zApiResponseListTicketStatusResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zCreateTicketStatusRequest = z.object({
+    name: z.string().min(1).max(50),
+    colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
+    isDone: z.boolean().optional()
+});
+
+export const zApiResponseTicketStatusResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zTicketStatusResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zNewProjectRequest = z.object({
     name: z.string().min(0).max(255),
     codePrefix: z.string().min(0).max(20),
@@ -66,24 +82,17 @@ export const zTransferAdminRequest = z.object({
     targetUserId: z.string().uuid()
 });
 
-export const zCreateTicketStatusRequest = z.object({
-    name: z.string().min(1).max(50),
-    colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
-    isDone: z.boolean().optional()
-});
-
-export const zApiResponseTicketStatusResponse = z.object({
-    success: z.boolean(),
-    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    message: z.string(),
-    data: zTicketStatusResponse.optional(),
-    errors: z.record(z.string()).optional(),
-    path: z.string().optional(),
-    timestamp: z.string().datetime()
-});
-
 export const zKickMemberRequest = z.object({
     userId: z.string().uuid()
+});
+
+export const zUpdateMemberRoleRequest = z.object({
+    userId: z.string().uuid(),
+    role: z.enum([
+        'admin',
+        'maintainer',
+        'member'
+    ])
 });
 
 export const zCreateInvitationRequest = z.object({
@@ -149,6 +158,12 @@ export const zForgotPasswordRequest = z.object({
     email: z.string().email().min(0).max(100)
 });
 
+export const zUpdateTicketStatusRequest = z.object({
+    name: z.string().min(1).max(50),
+    colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
+    isDone: z.boolean().optional()
+});
+
 export const zUpdateProfileRequest = z.object({
     firstName: z.string().min(3).max(100),
     lastName: z.string().min(3).max(100),
@@ -188,20 +203,6 @@ export const zUpdateProjectRequest = z.object({
         'on_going',
         'archived',
         'done'
-    ])
-});
-
-export const zUpdateTicketStatusRequest = z.object({
-    name: z.string().min(1).max(50),
-    colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
-    isDone: z.boolean().optional()
-});
-
-export const zUpdateMemberRoleRequest = z.object({
-    role: z.enum([
-        'admin',
-        'maintainer',
-        'member'
     ])
 });
 
@@ -322,6 +323,26 @@ export const zReorderTicketStatusesPath = z.object({
  */
 export const zReorderTicketStatusesResponse = zApiResponseListTicketStatusResponse;
 
+export const zGetTicketStatusesPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetTicketStatusesResponse = zApiResponseListTicketStatusResponse;
+
+export const zCreateTicketStatusBody = zCreateTicketStatusRequest;
+
+export const zCreateTicketStatusPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
+
 /**
  * OK
  */
@@ -354,26 +375,6 @@ export const zTransferAdminPath = z.object({
  */
 export const zTransferAdminResponse = zApiResponseVoid;
 
-export const zGetTicketStatusesPath = z.object({
-    codePrefix: z.string()
-});
-
-/**
- * OK
- */
-export const zGetTicketStatusesResponse = zApiResponseListTicketStatusResponse;
-
-export const zCreateTicketStatusBody = zCreateTicketStatusRequest;
-
-export const zCreateTicketStatusPath = z.object({
-    codePrefix: z.string()
-});
-
-/**
- * OK
- */
-export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
-
 export const zKickProjectMemberBody = zKickMemberRequest;
 
 export const zKickProjectMemberPath = z.object({
@@ -384,6 +385,17 @@ export const zKickProjectMemberPath = z.object({
  * OK
  */
 export const zKickProjectMemberResponse = zApiResponseVoid;
+
+export const zUpdateMemberRoleBody = zUpdateMemberRoleRequest;
+
+export const zUpdateMemberRolePath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zUpdateMemberRoleResponse = zApiResponseVoid;
 
 export const zLeaveProjectPath = z.object({
     codePrefix: z.string()
@@ -484,6 +496,32 @@ export const zForgotPasswordBody = zForgotPasswordRequest;
  */
 export const zForgotPasswordResponse = zApiResponseVoid;
 
+export const zDeleteTicketStatusPath = z.object({
+    codePrefix: z.string(),
+    statusId: z.string().uuid()
+});
+
+export const zDeleteTicketStatusQuery = z.object({
+    targetStatusId: z.string().uuid().optional()
+});
+
+/**
+ * OK
+ */
+export const zDeleteTicketStatusResponse = zApiResponseVoid;
+
+export const zUpdateTicketStatusBody = zUpdateTicketStatusRequest;
+
+export const zUpdateTicketStatusPath = z.object({
+    codePrefix: z.string(),
+    statusId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zUpdateTicketStatusResponse = zApiResponseTicketStatusResponse;
+
 /**
  * OK
  */
@@ -531,44 +569,6 @@ export const zUpdateProjectPath = z.object({
  * OK
  */
 export const zUpdateProjectResponse = zApiResponseProjectInfoResponse;
-
-export const zDeleteTicketStatusPath = z.object({
-    codePrefix: z.string(),
-    statusId: z.string().uuid()
-});
-
-export const zDeleteTicketStatusQuery = z.object({
-    targetStatusId: z.string().uuid().optional()
-});
-
-/**
- * OK
- */
-export const zDeleteTicketStatusResponse = zApiResponseVoid;
-
-export const zUpdateTicketStatusBody = zUpdateTicketStatusRequest;
-
-export const zUpdateTicketStatusPath = z.object({
-    codePrefix: z.string(),
-    statusId: z.string().uuid()
-});
-
-/**
- * OK
- */
-export const zUpdateTicketStatusResponse = zApiResponseTicketStatusResponse;
-
-export const zUpdateMemberRoleBody = zUpdateMemberRoleRequest;
-
-export const zUpdateMemberRolePath = z.object({
-    codePrefix: z.string(),
-    userId: z.string().uuid()
-});
-
-/**
- * OK
- */
-export const zUpdateMemberRoleResponse = zApiResponseVoid;
 
 /**
  * OK

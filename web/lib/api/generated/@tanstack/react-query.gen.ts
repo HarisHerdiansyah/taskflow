@@ -53,6 +53,35 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
     return [params];
 };
 
+export const getTicketStatusesQueryKey = (options: Options<GetTicketStatusesData>) => createQueryKey('getTicketStatuses', options);
+
+export const getTicketStatusesOptions = (options: Options<GetTicketStatusesData>) => queryOptions<GetTicketStatusesResponse, DefaultError, GetTicketStatusesResponse, ReturnType<typeof getTicketStatusesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getTicketStatuses({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getTicketStatusesQueryKey(options)
+});
+
+export const createTicketStatusMutation = (options?: Partial<Options<CreateTicketStatusData>>): UseMutationOptions<CreateTicketStatusResponse, DefaultError, Options<CreateTicketStatusData>> => {
+    const mutationOptions: UseMutationOptions<CreateTicketStatusResponse, DefaultError, Options<CreateTicketStatusData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createTicketStatus({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const getProjectListQueryKey = (options?: Options<GetProjectListData>) => createQueryKey('getProjectList', options);
 
 export const getProjectListOptions = (options?: Options<GetProjectListData>) => queryOptions<GetProjectListResponse, DefaultError, GetProjectListResponse, ReturnType<typeof getProjectListQueryKey>>({
@@ -110,25 +139,10 @@ export const transferAdminMutation = (options?: Partial<Options<TransferAdminDat
     return mutationOptions;
 };
 
-export const getTicketStatusesQueryKey = (options: Options<GetTicketStatusesData>) => createQueryKey('getTicketStatuses', options);
-
-export const getTicketStatusesOptions = (options: Options<GetTicketStatusesData>) => queryOptions<GetTicketStatusesResponse, DefaultError, GetTicketStatusesResponse, ReturnType<typeof getTicketStatusesQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getTicketStatuses({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: getTicketStatusesQueryKey(options)
-});
-
-export const createTicketStatusMutation = (options?: Partial<Options<CreateTicketStatusData>>): UseMutationOptions<CreateTicketStatusResponse, DefaultError, Options<CreateTicketStatusData>> => {
-    const mutationOptions: UseMutationOptions<CreateTicketStatusResponse, DefaultError, Options<CreateTicketStatusData>> = {
+export const kickProjectMemberMutation = (options?: Partial<Options<KickProjectMemberData>>): UseMutationOptions<KickProjectMemberResponse, DefaultError, Options<KickProjectMemberData>> => {
+    const mutationOptions: UseMutationOptions<KickProjectMemberResponse, DefaultError, Options<KickProjectMemberData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await createTicketStatus({
+            const { data } = await kickProjectMember({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -139,10 +153,10 @@ export const createTicketStatusMutation = (options?: Partial<Options<CreateTicke
     return mutationOptions;
 };
 
-export const kickProjectMemberMutation = (options?: Partial<Options<KickProjectMemberData>>): UseMutationOptions<KickProjectMemberResponse, DefaultError, Options<KickProjectMemberData>> => {
-    const mutationOptions: UseMutationOptions<KickProjectMemberResponse, DefaultError, Options<KickProjectMemberData>> = {
+export const updateMemberRoleMutation = (options?: Partial<Options<UpdateMemberRoleData>>): UseMutationOptions<UpdateMemberRoleResponse, DefaultError, Options<UpdateMemberRoleData>> => {
+    const mutationOptions: UseMutationOptions<UpdateMemberRoleResponse, DefaultError, Options<UpdateMemberRoleData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await kickProjectMember({
+            const { data } = await updateMemberRole({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -336,6 +350,34 @@ export const forgotPasswordMutation = (options?: Partial<Options<ForgotPasswordD
     return mutationOptions;
 };
 
+export const deleteTicketStatusMutation = (options?: Partial<Options<DeleteTicketStatusData>>): UseMutationOptions<DeleteTicketStatusResponse, DefaultError, Options<DeleteTicketStatusData>> => {
+    const mutationOptions: UseMutationOptions<DeleteTicketStatusResponse, DefaultError, Options<DeleteTicketStatusData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteTicketStatus({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const updateTicketStatusMutation = (options?: Partial<Options<UpdateTicketStatusData>>): UseMutationOptions<UpdateTicketStatusResponse, DefaultError, Options<UpdateTicketStatusData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTicketStatusResponse, DefaultError, Options<UpdateTicketStatusData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTicketStatus({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const getCurrentUserProfileQueryKey = (options?: Options<GetCurrentUserProfileData>) => createQueryKey('getCurrentUserProfile', options);
 
 export const getCurrentUserProfileOptions = (options?: Options<GetCurrentUserProfileData>) => queryOptions<GetCurrentUserProfileResponse, DefaultError, GetCurrentUserProfileResponse, ReturnType<typeof getCurrentUserProfileQueryKey>>({
@@ -412,48 +454,6 @@ export const updateProjectMutation = (options?: Partial<Options<UpdateProjectDat
     const mutationOptions: UseMutationOptions<UpdateProjectResponse, DefaultError, Options<UpdateProjectData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateProject({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-export const deleteTicketStatusMutation = (options?: Partial<Options<DeleteTicketStatusData>>): UseMutationOptions<DeleteTicketStatusResponse, DefaultError, Options<DeleteTicketStatusData>> => {
-    const mutationOptions: UseMutationOptions<DeleteTicketStatusResponse, DefaultError, Options<DeleteTicketStatusData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await deleteTicketStatus({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-export const updateTicketStatusMutation = (options?: Partial<Options<UpdateTicketStatusData>>): UseMutationOptions<UpdateTicketStatusResponse, DefaultError, Options<UpdateTicketStatusData>> => {
-    const mutationOptions: UseMutationOptions<UpdateTicketStatusResponse, DefaultError, Options<UpdateTicketStatusData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await updateTicketStatus({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-export const updateMemberRoleMutation = (options?: Partial<Options<UpdateMemberRoleData>>): UseMutationOptions<UpdateMemberRoleResponse, DefaultError, Options<UpdateMemberRoleData>> => {
-    const mutationOptions: UseMutationOptions<UpdateMemberRoleResponse, DefaultError, Options<UpdateMemberRoleData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await updateMemberRole({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

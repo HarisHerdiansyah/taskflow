@@ -19,7 +19,18 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 export const reorderTicketStatuses = <ThrowOnError extends boolean = false>(options: Options<ReorderTicketStatusesData, ThrowOnError>): RequestResult<ReorderTicketStatusesResponses, unknown, ThrowOnError> => (options.client ?? client).put<ReorderTicketStatusesResponses, unknown, ThrowOnError>({
-    url: '/api/projects/{codePrefix}/statuses/reorder',
+    url: '/api/workflows/{codePrefix}/reorder',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getTicketStatuses = <ThrowOnError extends boolean = false>(options: Options<GetTicketStatusesData, ThrowOnError>): RequestResult<GetTicketStatusesResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetTicketStatusesResponses, unknown, ThrowOnError>({ url: '/api/workflows/{codePrefix}', ...options });
+
+export const createTicketStatus = <ThrowOnError extends boolean = false>(options: Options<CreateTicketStatusData, ThrowOnError>): RequestResult<CreateTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateTicketStatusResponses, unknown, ThrowOnError>({
+    url: '/api/workflows/{codePrefix}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -49,10 +60,8 @@ export const transferAdmin = <ThrowOnError extends boolean = false>(options: Opt
     }
 });
 
-export const getTicketStatuses = <ThrowOnError extends boolean = false>(options: Options<GetTicketStatusesData, ThrowOnError>): RequestResult<GetTicketStatusesResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetTicketStatusesResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/statuses', ...options });
-
-export const createTicketStatus = <ThrowOnError extends boolean = false>(options: Options<CreateTicketStatusData, ThrowOnError>): RequestResult<CreateTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateTicketStatusResponses, unknown, ThrowOnError>({
-    url: '/api/projects/{codePrefix}/statuses',
+export const kickProjectMember = <ThrowOnError extends boolean = false>(options: Options<KickProjectMemberData, ThrowOnError>): RequestResult<KickProjectMemberResponses, unknown, ThrowOnError> => (options.client ?? client).post<KickProjectMemberResponses, unknown, ThrowOnError>({
+    url: '/api/projects/{codePrefix}/members/kick',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -60,8 +69,8 @@ export const createTicketStatus = <ThrowOnError extends boolean = false>(options
     }
 });
 
-export const kickProjectMember = <ThrowOnError extends boolean = false>(options: Options<KickProjectMemberData, ThrowOnError>): RequestResult<KickProjectMemberResponses, unknown, ThrowOnError> => (options.client ?? client).post<KickProjectMemberResponses, unknown, ThrowOnError>({
-    url: '/api/projects/{codePrefix}/members/kick',
+export const updateMemberRole = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberRoleData, ThrowOnError>): RequestResult<UpdateMemberRoleResponses, unknown, ThrowOnError> => (options.client ?? client).post<UpdateMemberRoleResponses, unknown, ThrowOnError>({
+    url: '/api/projects/{codePrefix}/members/change-role',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -144,6 +153,17 @@ export const forgotPassword = <ThrowOnError extends boolean = false>(options: Op
     }
 });
 
+export const deleteTicketStatus = <ThrowOnError extends boolean = false>(options: Options<DeleteTicketStatusData, ThrowOnError>): RequestResult<DeleteTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteTicketStatusResponses, unknown, ThrowOnError>({ url: '/api/workflows/{codePrefix}/{statusId}', ...options });
+
+export const updateTicketStatus = <ThrowOnError extends boolean = false>(options: Options<UpdateTicketStatusData, ThrowOnError>): RequestResult<UpdateTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateTicketStatusResponses, unknown, ThrowOnError>({
+    url: '/api/workflows/{codePrefix}/{statusId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
 export const getCurrentUserProfile = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentUserProfileData, ThrowOnError>): RequestResult<GetCurrentUserProfileResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetCurrentUserProfileResponses, unknown, ThrowOnError>({ url: '/api/users/me', ...options });
 
 export const updateProfile = <ThrowOnError extends boolean = false>(options: Options<UpdateProfileData, ThrowOnError>): RequestResult<UpdateProfileResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateProfileResponses, unknown, ThrowOnError>({
@@ -170,26 +190,6 @@ export const getProjectInfo = <ThrowOnError extends boolean = false>(options: Op
 
 export const updateProject = <ThrowOnError extends boolean = false>(options: Options<UpdateProjectData, ThrowOnError>): RequestResult<UpdateProjectResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateProjectResponses, unknown, ThrowOnError>({
     url: '/api/projects/{codePrefix}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-export const deleteTicketStatus = <ThrowOnError extends boolean = false>(options: Options<DeleteTicketStatusData, ThrowOnError>): RequestResult<DeleteTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteTicketStatusResponses, unknown, ThrowOnError>({ url: '/api/projects/{codePrefix}/statuses/{statusId}', ...options });
-
-export const updateTicketStatus = <ThrowOnError extends boolean = false>(options: Options<UpdateTicketStatusData, ThrowOnError>): RequestResult<UpdateTicketStatusResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateTicketStatusResponses, unknown, ThrowOnError>({
-    url: '/api/projects/{codePrefix}/statuses/{statusId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-export const updateMemberRole = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberRoleData, ThrowOnError>): RequestResult<UpdateMemberRoleResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateMemberRoleResponses, unknown, ThrowOnError>({
-    url: '/api/projects/{codePrefix}/members/{userId}/role',
     ...options,
     headers: {
         'Content-Type': 'application/json',

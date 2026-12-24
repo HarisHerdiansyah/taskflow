@@ -1,197 +1,155 @@
 "use client";
 
-import { useState } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronsUp, ChevronUp, Minus } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  STATUS_COLOR,
+  STATUS_LABEL,
+  TICKET_STATUSES,
+  type TicketStatus,
+} from "@/lib/ticket-status";
+import { cn } from "@/lib/utils";
 import {
-  Calendar,
-  ChevronDown,
-  ChevronsUp,
-  ChevronUp,
-  Clock,
-  Minus,
-} from "lucide-react";
+  MemberBadge,
+  SidebarDatePickerField,
+  SidebarDropdownField,
+  SidebarField,
+  type TicketMember,
+} from "./TicketSidebarFields";
 
 interface TicketSidebarProps {
   ticket: {
+    status?: string;
     priority: string;
     type: string;
-    reporter: {
-      name: string;
-      email: string;
-      avatar: string;
-    };
-    assignee: {
-      name: string;
-      email: string;
-      avatar: string;
-    };
-    created: string;
-    updated: string;
+    reporter: TicketMember;
+    assignee: TicketMember;
+    dueDate?: string;
   };
 }
 
-const priorityIcons: Record<string, React.ReactNode> = {
+const PRIORITY_OPTIONS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
+type Priority = (typeof PRIORITY_OPTIONS)[number];
+
+const PRIORITY_ICONS: Record<Priority, ReactNode> = {
   CRITICAL: <ChevronsUp className="h-4 w-4 text-red-500" />,
   HIGH: <ChevronUp className="h-4 w-4 text-orange-500" />,
   MEDIUM: <Minus className="h-4 w-4 text-yellow-500" />,
   LOW: <ChevronDown className="h-4 w-4 text-blue-500" />,
-  Critical: <ChevronsUp className="h-4 w-4 text-red-500" />,
-  High: <ChevronUp className="h-4 w-4 text-orange-500" />,
-  Medium: <Minus className="h-4 w-4 text-yellow-500" />,
-  Low: <ChevronDown className="h-4 w-4 text-blue-500" />,
 };
 
-const priorityOptions = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+const TEAM_MEMBERS: TicketMember[] = [
+  {
+    name: "John Doe",
+    email: "john.doe@example.com",
+    avatar: "/placeholder.svg?height=40&width=40",
+  },
+  {
+    name: "Jane Smith",
+    email: "jane.smith@example.com",
+    avatar: "/placeholder.svg?height=40&width=40",
+  },
+  {
+    name: "Alex Johnson",
+    email: "alex.johnson@example.com",
+    avatar: "/placeholder.svg?height=40&width=40",
+  },
+  {
+    name: "Sarah Williams",
+    email: "sarah.williams@example.com",
+    avatar: "/placeholder.svg?height=40&width=40",
+  },
+];
+
+function normalizeStatus(raw?: string): TicketStatus {
+  const normalized = raw?.trim().toUpperCase().replace(/\s+/g, "_");
+  return TICKET_STATUSES.includes(normalized as TicketStatus)
+    ? (normalized as TicketStatus)
+    : "TODO";
+}
+
+function normalizePriority(raw: string): Priority {
+  const normalized = raw.trim().toUpperCase();
+  return PRIORITY_OPTIONS.includes(normalized as Priority)
+    ? (normalized as Priority)
+    : "MEDIUM";
+}
+
+function parseOptionalDate(raw?: string): Date | undefined {
+  if (!raw) return undefined;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
 
 export default function TicketSidebar({ ticket }: TicketSidebarProps) {
-  const [priority, setPriority] = useState(ticket.priority.toUpperCase());
-  const [assignee, setAssignee] = useState(ticket.assignee);
-
-  const teamMembers = [
-    {
-      name: "John Doe",
-      email: "john.doe@example.com",
-      avatar: "/placeholder.svg?height=40&width=40",
-    },
-    {
-      name: "Jane Smith",
-      email: "jane.smith@example.com",
-      avatar: "/placeholder.svg?height=40&width=40",
-    },
-    {
-      name: "Alex Johnson",
-      email: "alex.johnson@example.com",
-      avatar: "/placeholder.svg?height=40&width=40",
-    },
-    {
-      name: "Sarah Williams",
-      email: "sarah.williams@example.com",
-      avatar: "/placeholder.svg?height=40&width=40",
-    },
-  ];
+  const [status, setStatus] = useState<TicketStatus>(() =>
+    normalizeStatus(ticket.status),
+  );
+  const [priority, setPriority] = useState<Priority>(() =>
+    normalizePriority(ticket.priority),
+  );
+  const [assignee, setAssignee] = useState<TicketMember>(ticket.assignee);
+  const [dueDate, setDueDate] = useState<Date | undefined>(() =>
+    parseOptionalDate(ticket.dueDate),
+  );
 
   return (
     <Card>
       <CardContent>
-        <div className="space-y-6 pt-6">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Assignee</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex items-center gap-2 h-auto p-1"
-                  >
-                    <Avatar className="h-6 w-6">
-                      <AvatarImage
-                        src={assignee.avatar || "/placeholder.svg"}
-                        alt={assignee.name}
-                      />
-                      <AvatarFallback>{assignee.name.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm">{assignee.name}</span>
-                    <ChevronDown className="h-3 w-3 opacity-50" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {teamMembers.map((member) => (
-                    <DropdownMenuItem
-                      key={member.email}
-                      onClick={() => setAssignee(member)}
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      <Avatar className="h-6 w-6">
-                        <AvatarImage
-                          src={member.avatar || "/placeholder.svg"}
-                          alt={member.name}
-                        />
-                        <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
-                      </Avatar>
-                      <span>{member.name}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+        <div className="space-y-4 pt-6">
+          <SidebarDropdownField
+            label="Status"
+            value={status}
+            options={TICKET_STATUSES}
+            getOptionKey={(option) => option}
+            onSelect={setStatus}
+            renderItem={(option) => (
+              <>
+                <span
+                  className={cn(
+                    "inline-block h-2 w-2 rounded-full",
+                    STATUS_COLOR[option],
+                  )}
+                />
+                <span className="text-sm">{STATUS_LABEL[option]}</span>
+              </>
+            )}
+          />
 
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Reporter</span>
-              <div className="flex items-center gap-2">
-                <Avatar className="h-6 w-6">
-                  <AvatarImage
-                    src={ticket.reporter.avatar || "/placeholder.svg"}
-                    alt={ticket.reporter.name}
-                  />
-                  <AvatarFallback>
-                    {ticket.reporter.name.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="text-sm">{ticket.reporter.name}</span>
-              </div>
-            </div>
+          <SidebarDropdownField
+            label="Assignee"
+            value={assignee}
+            options={TEAM_MEMBERS}
+            getOptionKey={(member) => member.email}
+            onSelect={setAssignee}
+            renderItem={(member) => <MemberBadge member={member} />}
+          />
 
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Priority</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex items-center gap-2 h-auto p-1"
-                  >
-                    {priorityIcons[priority] || priorityIcons.MEDIUM}
-                    <span className="text-sm">{priority}</span>
-                    <ChevronDown className="h-3 w-3 opacity-50" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {priorityOptions.map((option) => (
-                    <DropdownMenuItem
-                      key={option}
-                      onClick={() => setPriority(option)}
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      {priorityIcons[option]}
-                      <span>{option}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+          <SidebarField label="Reporter">
+            <MemberBadge member={ticket.reporter} />
+          </SidebarField>
 
-          <div className="space-y-4 border-t pt-4">
-            <h3 className="text-sm font-medium text-muted-foreground">Dates</h3>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">Created</span>
-              </div>
-              <span className="text-sm">
-                {new Date(ticket.created).toLocaleDateString()}
-              </span>
-            </div>
+          <SidebarDropdownField
+            label="Priority"
+            value={priority}
+            options={PRIORITY_OPTIONS}
+            getOptionKey={(option) => option}
+            onSelect={setPriority}
+            renderItem={(option) => (
+              <>
+                {PRIORITY_ICONS[option]}
+                <span className="text-sm">{option}</span>
+              </>
+            )}
+          />
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">Updated</span>
-              </div>
-              <span className="text-sm">
-                {new Date(ticket.updated).toLocaleDateString()}
-              </span>
-            </div>
-          </div>
+          <SidebarDatePickerField
+            label="Due Date"
+            value={dueDate}
+            placeholder="Set due date"
+            onSelect={setDueDate}
+          />
         </div>
       </CardContent>
     </Card>

@@ -9,12 +9,8 @@ export default function TicketDescription({
   description,
 }: TicketDescriptionProps) {
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <div className="prose prose-slate dark:prose-invert max-w-none">
-          <ReactMarkdown>{description}</ReactMarkdown>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="prose prose-slate dark:prose-invert max-w-none">
+      <ReactMarkdown>{description}</ReactMarkdown>
+    </div>
   );
 }

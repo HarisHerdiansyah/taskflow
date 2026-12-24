@@ -46,7 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PRIORITIES } from "@/lib/ticket-status";
@@ -157,7 +157,7 @@ export default function TicketDialog({
           Create Issue
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Create New Ticket</DialogTitle>
           <DialogDescription>
@@ -203,10 +203,11 @@ export default function TicketDialog({
                   <FormLabel className="text-right pt-2">Description</FormLabel>
                   <div className="col-span-3">
                     <FormControl>
-                      <Textarea
+                      <RichTextEditor
                         placeholder="Describe the ticket in detail"
-                        className="min-h-[120px]"
-                        {...field}
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
                       />
                     </FormControl>
                     <FormMessage />

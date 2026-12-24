@@ -1,4 +1,9 @@
-import { GoBack, TicketComment, TicketDetail, TicketSidebar } from "@/components/tickets";
+import {
+  GoBack,
+  TicketComment,
+  TicketDetail,
+  TicketSidebar,
+} from "@/components/tickets";
 
 const ticketData = {
   id: "PROJ-123",
@@ -21,14 +26,14 @@ const ticketData = {
   description: `
     ## Objective
     Implement a secure user authentication flow that includes registration, login, password reset, and account verification.
-    
+
     ## Requirements
     - User registration with email verification
     - Login with email and password
     - "Remember me" functionality
     - Password reset flow
     - OAuth integration with Google and GitHub
-    
+
     ## Acceptance Criteria
     - All forms must have proper validation
     - Security best practices must be followed
@@ -98,13 +103,11 @@ export default async function TicketDetailPage({
   return (
     <div className="px-4 md:px-6 lg:px-12 py-6">
       <GoBack />
-      <h1 className="text-3xl font-semibold">MEA Project</h1>
-      <div className="my-16 grid grid-cols-3 gap-4">
+      <div className="mt-2 mb-16 grid grid-cols-3 gap-4">
         <TicketDetail
           code={ticketsId || "MEP-123"}
           title="Project Subscription API"
           description={ticketData.description.trim()}
-          initialStatus="IN_PROGRESS"
           history={[
             {
               id: "h1",

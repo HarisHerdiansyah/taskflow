@@ -10,6 +10,7 @@ import org.hibernate.type.SqlTypes;
 
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
+import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

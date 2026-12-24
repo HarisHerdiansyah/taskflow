@@ -1,4 +1,4 @@
-package com.github.harisherdiansyah.taskflowapi.ticket;
+package com.github.harisherdiansyah.taskflowapi.workflow;
 
 import java.util.List;
 import java.util.Optional;
@@ -9,7 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.TicketStatusResponse;
 
 @Repository
 public interface TicketStatusRepository extends JpaRepository<TicketStatus, UUID> {
@@ -25,7 +25,7 @@ public interface TicketStatusRepository extends JpaRepository<TicketStatus, UUID
   int findMaxSortOrderByProjectId(@Param("projectId") UUID projectId);
 
   @Query("""
-      SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse(
+      SELECT new com.github.harisherdiansyah.taskflowapi.workflow.dto.TicketStatusResponse(
           ts.id,
           ts.name,
           ts.sortOrder,

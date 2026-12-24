@@ -12,7 +12,6 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateMemberRoleReque
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -172,17 +171,16 @@ public class ProjectController {
 
   /** Updates another project member's role between maintainer and member. */
   @PreAuthorize("@projectAuth.isAdminAndActive(#codePrefix, principal.id)")
-  @PatchMapping("/{codePrefix}/members/{userId}/role")
+  @PostMapping("/{codePrefix}/members/change-role")
   public ResponseEntity<ApiResponse<Void>> updateMemberRole(
     @PathVariable String codePrefix,
-    @PathVariable UUID userId,
     @Valid @RequestBody UpdateMemberRoleRequest request,
     @AuthenticationPrincipal UserPrincipal userPrincipal
   ) {
     projectService.updateMemberRole(
       codePrefix,
       userPrincipal.getId(),
-      userId,
+      request.userId(),
       request.role()
     );
     return ResponseEntity.status(HttpStatus.OK).body(

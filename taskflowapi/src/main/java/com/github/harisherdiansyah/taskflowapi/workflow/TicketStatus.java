@@ -1,4 +1,4 @@
-package com.github.harisherdiansyah.taskflowapi.ticket;
+package com.github.harisherdiansyah.taskflowapi.workflow;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import com.github.harisherdiansyah.taskflowapi.project.Project;
+import com.github.harisherdiansyah.taskflowapi.ticket.Ticket;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -72,4 +73,3 @@ public class TicketStatus {
   @Column(name = "updated_at", nullable = false)
   private OffsetDateTime updatedAt;
 }
-

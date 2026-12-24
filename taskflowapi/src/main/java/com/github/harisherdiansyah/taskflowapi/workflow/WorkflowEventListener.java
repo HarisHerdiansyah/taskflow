@@ -1,4 +1,4 @@
-package com.github.harisherdiansyah.taskflowapi.ticket;
+package com.github.harisherdiansyah.taskflowapi.workflow;
 
 import java.util.List;
 
@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 
 @Component
 @RequiredArgsConstructor
-public class TicketEventListener {
+public class WorkflowEventListener {
   private final TicketStatusRepository ticketStatusRepo;
   private final EntityManager entityManager;
 

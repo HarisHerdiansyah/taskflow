@@ -1,10 +1,11 @@
-package com.github.harisherdiansyah.taskflowapi.ticket.dto;
+package com.github.harisherdiansyah.taskflowapi.workflow.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-public record CreateTicketStatusRequest(
+/** Request payload for updating an existing workflow status. */
+public record UpdateTicketStatusRequest(
     @NotBlank(message = "Status name is required.")
     @Size(min = 1, max = 50, message = "Status name must be between 1 and 50 characters.")
     String name,

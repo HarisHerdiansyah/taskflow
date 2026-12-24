@@ -1,4 +1,4 @@
-package com.github.harisherdiansyah.taskflowapi.ticket;
+package com.github.harisherdiansyah.taskflowapi.workflow;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,10 +17,11 @@ import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundExce
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.ReorderTicketStatusesRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.UpdateTicketStatusRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.TicketRepository;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.CreateTicketStatusRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.ReorderTicketStatusesRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.TicketStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.UpdateTicketStatusRequest;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,7 +32,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
-public class TicketStatusService {
+public class WorkflowService {
   private final ProjectRepository projectRepo;
   private final TicketStatusRepository ticketStatusRepo;
   private final TicketRepository ticketRepo;

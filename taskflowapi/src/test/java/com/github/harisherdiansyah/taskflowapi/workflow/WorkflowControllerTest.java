@@ -1,4 +1,4 @@
-package com.github.harisherdiansyah.taskflowapi.ticket;
+package com.github.harisherdiansyah.taskflowapi.workflow;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,19 +30,19 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.exception.GlobalExceptionHandler;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.ReorderTicketStatusesRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.UpdateTicketStatusRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.CreateTicketStatusRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.ReorderTicketStatusesRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.TicketStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.UpdateTicketStatusRequest;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
-class TicketStatusControllerTest {
+class WorkflowControllerTest {
 
   @Mock
-  private TicketStatusService ticketStatusService;
+  private WorkflowService workflowService;
 
   private MockMvc mockMvc;
   private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -50,7 +50,7 @@ class TicketStatusControllerTest {
 
   @BeforeEach
   void setUp() {
-    TicketStatusController controller = new TicketStatusController(ticketStatusService);
+    WorkflowController controller = new WorkflowController(workflowService);
     mockMvc = MockMvcBuilders.standaloneSetup(controller)
         .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
         .setControllerAdvice(new GlobalExceptionHandler())
@@ -79,45 +79,45 @@ class TicketStatusControllerTest {
     TicketStatusResponse status1 = new TicketStatusResponse(id1, "TODO", 0, false, "#64748B", 2L);
     TicketStatusResponse status2 = new TicketStatusResponse(id2, "IN REVIEW", 1, false, "#F59E0B", 0L);
 
-    when(ticketStatusService.getStatuses("TF")).thenReturn(List.of(status1));
-    when(ticketStatusService.createStatus(eq("TF"), any(CreateTicketStatusRequest.class)))
+    when(workflowService.getStatuses("TF")).thenReturn(List.of(status1));
+    when(workflowService.createStatus(eq("TF"), any(CreateTicketStatusRequest.class)))
         .thenReturn(status2);
-    when(ticketStatusService.updateStatus(eq("TF"), eq(id2), any(UpdateTicketStatusRequest.class)))
+    when(workflowService.updateStatus(eq("TF"), eq(id2), any(UpdateTicketStatusRequest.class)))
         .thenReturn(new TicketStatusResponse(id2, "QA", 1, false, "#9333EA", 0L));
-    when(ticketStatusService.reorderStatuses(eq("TF"), any(ReorderTicketStatusesRequest.class)))
+    when(workflowService.reorderStatuses(eq("TF"), any(ReorderTicketStatusesRequest.class)))
         .thenReturn(List.of(status2, status1));
-    doNothing().when(ticketStatusService).deleteStatus("TF", id1, id2);
+    doNothing().when(workflowService).deleteStatus("TF", id1, id2);
 
-    mockMvc.perform(get("/api/projects/TF/statuses"))
+    mockMvc.perform(get("/api/workflows/TF"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].colorHex").value("#64748B"));
 
-    mockMvc.perform(post("/api/projects/TF/statuses")
+    mockMvc.perform(post("/api/workflows/TF")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("IN REVIEW", "#F59E0B", false))))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.data.name").value("IN REVIEW"));
 
-    mockMvc.perform(patch("/api/projects/TF/statuses/" + id2)
+    mockMvc.perform(patch("/api/workflows/TF/" + id2)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new UpdateTicketStatusRequest("QA", "#9333EA", false))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.colorHex").value("#9333EA"));
 
-    mockMvc.perform(put("/api/projects/TF/statuses/reorder")
+    mockMvc.perform(put("/api/workflows/TF/reorder")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new ReorderTicketStatusesRequest(List.of(id2, id1)))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data[0].name").value("IN REVIEW"));
 
-    mockMvc.perform(delete("/api/projects/TF/statuses/" + id1).param("targetStatusId", id2.toString()))
+    mockMvc.perform(delete("/api/workflows/TF/" + id1).param("targetStatusId", id2.toString()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true));
   }
 
   @Test
   void createTicketStatus_rejectsInvalidHexColor() throws Exception {
-    mockMvc.perform(post("/api/projects/TF/statuses")
+    mockMvc.perform(post("/api/workflows/TF")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "red", false))))
         .andExpect(status().isBadRequest())

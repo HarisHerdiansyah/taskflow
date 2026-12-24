@@ -211,16 +211,17 @@ class ProjectControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errors.targetUserId").exists());
 
-    mockMvc.perform(patch("/api/projects/TFC/members/" + targetUserId + "/role")
+    mockMvc.perform(post("/api/projects/TFC/members/change-role")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.maintainer))))
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(targetUserId, ProjectRole.maintainer))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true));
 
-    mockMvc.perform(patch("/api/projects/TFC/members/" + targetUserId + "/role")
+    mockMvc.perform(post("/api/projects/TFC/members/change-role")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(null))))
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(null, null))))
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.userId").exists())
         .andExpect(jsonPath("$.errors.role").exists());
 
     verify(projectService).leaveProject("TFC", userId);

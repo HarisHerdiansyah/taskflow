@@ -34,9 +34,9 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.TransferAdminRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateMemberRoleRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.TicketStatus;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
 import com.github.harisherdiansyah.taskflowapi.user.User;
+import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.CreateTicketStatusRequest;
 
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
@@ -245,14 +245,14 @@ class ProjectIntegrationTest {
                 new UpdateProjectRequest("Blocked", "Blocked", ProjectStatus.on_going))))
         .andExpect(status().isForbidden());
 
-    mockMvc.perform(post("/api/projects/ARCH1/statuses")
+    mockMvc.perform(post("/api/workflows/ARCH1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
         .andExpect(status().isForbidden());
 
     // Read-only workflow remains accessible
-    mockMvc.perform(get("/api/projects/ARCH1/statuses")
+    mockMvc.perform(get("/api/workflows/ARCH1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
         .andExpect(status().isOk());
 
@@ -290,7 +290,7 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
         .andExpect(status().isForbidden());
 
-    mockMvc.perform(get("/api/projects/ARCH1/statuses")
+    mockMvc.perform(get("/api/workflows/ARCH1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
         .andExpect(status().isForbidden());
 
@@ -306,7 +306,7 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
         .andExpect(status().isOk());
 
-    mockMvc.perform(get("/api/projects/ARCH1/statuses")
+    mockMvc.perform(get("/api/workflows/ARCH1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
         .andExpect(status().isOk());
 
@@ -321,7 +321,7 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken))
         .andExpect(status().isForbidden());
 
-    mockMvc.perform(post("/api/projects/ARCH1/statuses")
+    mockMvc.perform(post("/api/workflows/ARCH1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + secondToken)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
@@ -377,23 +377,23 @@ class ProjectIntegrationTest {
         .andExpect(jsonPath("$.data[0].userId").exists());
 
     // Admin promotes member -> maintainer; cannot assign admin via role endpoint
-    mockMvc.perform(patch("/api/projects/OWN1/members/" + teammate.getId() + "/role")
+    mockMvc.perform(post("/api/projects/OWN1/members/change-role")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.maintainer))))
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(teammate.getId(), ProjectRole.maintainer))))
         .andExpect(status().isOk());
 
-    mockMvc.perform(patch("/api/projects/OWN1/members/" + teammate.getId() + "/role")
+    mockMvc.perform(post("/api/projects/OWN1/members/change-role")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.admin))))
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(teammate.getId(), ProjectRole.admin))))
         .andExpect(status().isBadRequest());
 
     // Maintainer cannot change roles, archive, or modify workflow stages, but CAN update project metadata
-    mockMvc.perform(patch("/api/projects/OWN1/members/" + admin.getId() + "/role")
+    mockMvc.perform(post("/api/projects/OWN1/members/change-role")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.member))))
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(admin.getId(), ProjectRole.member))))
         .andExpect(status().isForbidden());
 
     mockMvc.perform(patch("/api/projects/OWN1")
@@ -409,7 +409,7 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken))
         .andExpect(status().isForbidden());
 
-    mockMvc.perform(post("/api/projects/OWN1/statuses")
+    mockMvc.perform(post("/api/workflows/OWN1")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new CreateTicketStatusRequest("QA", "#9333EA", false))))
@@ -425,10 +425,10 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
         .andExpect(status().isOk());
 
-    mockMvc.perform(patch("/api/projects/OWN1/members/" + teammate.getId() + "/role")
+    mockMvc.perform(post("/api/projects/OWN1/members/change-role")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(ProjectRole.member))))
+            .content(objectMapper.writeValueAsString(new UpdateMemberRoleRequest(teammate.getId(), ProjectRole.member))))
         .andExpect(status().isForbidden());
 
     mockMvc.perform(post("/api/projects/OWN1/transfer")

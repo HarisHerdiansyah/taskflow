@@ -1,4 +1,4 @@
-package com.github.harisherdiansyah.taskflowapi.ticket;
+package com.github.harisherdiansyah.taskflowapi.workflow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,13 +25,14 @@ import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundExce
 import com.github.harisherdiansyah.taskflowapi.common.exception.DuplicateResourceException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketStatusRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.ReorderTicketStatusesRequest;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketStatusResponse;
-import com.github.harisherdiansyah.taskflowapi.ticket.dto.UpdateTicketStatusRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.TicketRepository;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.CreateTicketStatusRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.ReorderTicketStatusesRequest;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.TicketStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.workflow.dto.UpdateTicketStatusRequest;
 
 @ExtendWith(MockitoExtension.class)
-class TicketStatusServiceTest {
+class WorkflowServiceTest {
 
   @Mock
   private ProjectRepository projectRepo;
@@ -40,13 +41,13 @@ class TicketStatusServiceTest {
   @Mock
   private TicketRepository ticketRepo;
 
-  private TicketStatusService service;
+  private WorkflowService service;
   private UUID projectId;
   private Project project;
 
   @BeforeEach
   void setUp() {
-    service = new TicketStatusService(projectRepo, ticketStatusRepo, ticketRepo);
+    service = new WorkflowService(projectRepo, ticketStatusRepo, ticketRepo);
     projectId = UUID.randomUUID();
     project = Project.builder().id(projectId).codePrefix("TF").name("Taskflow").build();
   }

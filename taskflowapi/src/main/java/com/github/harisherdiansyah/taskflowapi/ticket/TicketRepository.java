@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
+
 @Repository
 public interface TicketRepository extends JpaRepository<Ticket, UUID> {
   long countByTicketStatusId(UUID ticketStatusId);

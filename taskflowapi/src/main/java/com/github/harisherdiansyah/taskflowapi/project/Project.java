@@ -11,8 +11,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 import com.github.harisherdiansyah.taskflowapi.ticket.Ticket;
-import com.github.harisherdiansyah.taskflowapi.ticket.TicketStatus;
 import com.github.harisherdiansyah.taskflowapi.user.User;
+import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -358,5 +358,76 @@ class ProjectServiceTest {
     projectService.updateMemberRole("TFC", adminId, targetId, ProjectRole.member);
     assertEquals(ProjectRole.member, targetMember.getRole());
   }
+
+  @Test
+  void kickMember_allowsAdminToKickMaintainerAndMemberAndMaintainerToKickMember() {
+    UUID projectId = UUID.randomUUID();
+    UUID adminId = UUID.randomUUID();
+    UUID maintainerId = UUID.randomUUID();
+    UUID memberId = UUID.randomUUID();
+    Project activeProject = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.on_going)
+        .build();
+    ProjectMember admin = ProjectMember.builder().id(UUID.randomUUID()).project(activeProject).role(ProjectRole.admin)
+        .build();
+    ProjectMember maintainer = ProjectMember.builder().id(UUID.randomUUID()).project(activeProject)
+        .role(ProjectRole.maintainer).build();
+    ProjectMember regularMember = ProjectMember.builder().id(UUID.randomUUID()).project(activeProject)
+        .role(ProjectRole.member).build();
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(activeProject));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, adminId)).thenReturn(Optional.of(admin));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, maintainerId)).thenReturn(Optional.of(maintainer));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, memberId)).thenReturn(Optional.of(regularMember));
+
+    projectService.kickMember("TFC", maintainerId, memberId);
+    verify(projectMemberRepo).delete(regularMember);
+
+    projectService.kickMember("TFC", adminId, maintainerId);
+    verify(projectMemberRepo).delete(maintainer);
+  }
+
+  @Test
+  void kickMember_rejectsAdminTargetMaintainerVsMaintainerSelfKickAndArchivedProject() {
+    UUID projectId = UUID.randomUUID();
+    UUID adminId = UUID.randomUUID();
+    UUID maintainerAId = UUID.randomUUID();
+    UUID maintainerBId = UUID.randomUUID();
+    UUID missingId = UUID.randomUUID();
+    Project activeProject = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.on_going)
+        .build();
+    Project archivedProject = Project.builder()
+        .id(projectId)
+        .codePrefix("TFC")
+        .status(ProjectStatus.archived)
+        .build();
+    ProjectMember admin = ProjectMember.builder().id(UUID.randomUUID()).project(activeProject).role(ProjectRole.admin)
+        .build();
+    ProjectMember maintainerA = ProjectMember.builder().id(UUID.randomUUID()).project(activeProject)
+        .role(ProjectRole.maintainer).build();
+    ProjectMember maintainerB = ProjectMember.builder().id(UUID.randomUUID()).project(activeProject)
+        .role(ProjectRole.maintainer).build();
+
+    assertThrows(BadRequestException.class, () -> projectService.kickMember("TFC", adminId, adminId));
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(archivedProject));
+    assertThrows(ForbiddenException.class, () -> projectService.kickMember("TFC", adminId, maintainerAId));
+
+    when(projectRepo.findByCodePrefix("TFC")).thenReturn(Optional.of(activeProject));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, adminId)).thenReturn(Optional.of(admin));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, maintainerAId)).thenReturn(Optional.of(maintainerA));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, maintainerBId)).thenReturn(Optional.of(maintainerB));
+    when(projectMemberRepo.findByProjectIdAndUserId(projectId, missingId)).thenReturn(Optional.empty());
+
+    assertThrows(DataNotFoundException.class, () -> projectService.kickMember("TFC", adminId, missingId));
+    assertThrows(ForbiddenException.class, () -> projectService.kickMember("TFC", maintainerAId, adminId));
+    assertThrows(ForbiddenException.class, () -> projectService.kickMember("TFC", maintainerAId, maintainerBId));
+    verify(projectMemberRepo, never()).delete(any());
+  }
 }
 

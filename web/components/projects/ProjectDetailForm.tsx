@@ -83,7 +83,7 @@ export default function ProjectDetailForm({
 
   const currentUser = getCurrentUser();
   const me = members.find((m) => m.email === currentUser?.email);
-  const isAdmin = me?.role === "admin";
+  const isMaintainer = me?.role === "admin" || me?.role === "maintainer";
   const isArchived = savedInfo?.status === "archived";
 
   const form = useForm<ProjectFormValues>({
@@ -156,7 +156,7 @@ export default function ProjectDetailForm({
   });
 
   function onSubmit(values: ProjectFormValues) {
-    if (!isAdmin || isArchived || values.status === "archived") return;
+    if (!isMaintainer || isArchived || values.status === "archived") return;
 
     updateMutate.mutate({
       path: { codePrefix },
@@ -169,12 +169,15 @@ export default function ProjectDetailForm({
   }
 
   function handleUnarchive() {
-    if (!isAdmin || !isArchived || unarchiveMutate.isPending) return;
+    if (!isMaintainer || !isArchived || unarchiveMutate.isPending) return;
     unarchiveMutate.mutate({ path: { codePrefix } });
   }
 
   const inputsDisabled =
-    !isAdmin || isArchived || updateMutate.isPending || infoQuery.isPending;
+    !isMaintainer ||
+    isArchived ||
+    updateMutate.isPending ||
+    infoQuery.isPending;
 
   return (
     <Card>
@@ -269,7 +272,7 @@ export default function ProjectDetailForm({
 
           <CardFooter className="flex flex-wrap justify-between gap-3 mt-10">
             <div>
-              {isAdmin ? (
+              {isMaintainer ? (
                 isArchived ? (
                   <Button
                     type="button"

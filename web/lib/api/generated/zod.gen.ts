@@ -82,6 +82,10 @@ export const zApiResponseTicketStatusResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zKickMemberRequest = z.object({
+    userId: z.string().uuid()
+});
+
 export const zCreateInvitationRequest = z.object({
     email: z.string().email().min(0).max(100)
 });
@@ -369,6 +373,17 @@ export const zCreateTicketStatusPath = z.object({
  * OK
  */
 export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
+
+export const zKickProjectMemberBody = zKickMemberRequest;
+
+export const zKickProjectMemberPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zKickProjectMemberResponse = zApiResponseVoid;
 
 export const zLeaveProjectPath = z.object({
     codePrefix: z.string()

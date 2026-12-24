@@ -218,6 +218,42 @@ public class ProjectService {
   }
 
   /**
+   * Removes {@code targetUserId} from an active project when requested by an
+   * {@code admin} or {@code maintainer}. Target must be {@code maintainer} or
+   * {@code member} (never {@code admin}), and maintainers may only kick
+   * {@code member} accounts.
+   */
+  @Transactional
+  public void kickMember(String codePrefix, UUID actorId, UUID targetUserId) {
+    if (actorId.equals(targetUserId)) {
+      throw new BadRequestException("You cannot kick yourself. Use the leave endpoint instead.");
+    }
+
+    Project project = findProjectOrThrow(codePrefix);
+    if (project.isArchived()) {
+      throw new ForbiddenException(String.format("Project (%s) is archived and cannot be modified.", codePrefix));
+    }
+
+    ProjectMember actorMembership = projectMemberRepo.findByProjectIdAndUserId(project.getId(), actorId)
+        .orElseThrow(() -> new DataNotFoundException("Project membership not found."));
+    ProjectMember targetMembership = projectMemberRepo.findByProjectIdAndUserId(project.getId(), targetUserId)
+        .orElseThrow(() -> new DataNotFoundException("Target user is not a member of this project."));
+
+    ProjectRole targetRole = targetMembership.getRole();
+    if (targetRole != ProjectRole.maintainer && targetRole != ProjectRole.member) {
+      throw new ForbiddenException("Cannot kick the project admin.");
+    }
+    if (actorMembership.getRole() == ProjectRole.maintainer && targetRole != ProjectRole.member) {
+      throw new ForbiddenException("Maintainers can only kick regular members.");
+    }
+
+    // TODO(ticket): Once the ticket module and nullable assignee_id schema update
+    // are implemented, unassign (or reassign) any project tickets currently
+    // assigned to targetUserId before deleting this membership record.
+    projectMemberRepo.delete(targetMembership);
+  }
+
+  /**
    * Finds a project by {@code codePrefix} or throws
    * {@link DataNotFoundException}.
    */

@@ -87,6 +87,10 @@ export type ApiResponseTicketStatusResponse = {
     timestamp: string;
 };
 
+export type KickMemberRequest = {
+    userId: string;
+};
+
 export type CreateInvitationRequest = {
     email: string;
 };
@@ -431,6 +435,24 @@ export type CreateTicketStatusResponses = {
 };
 
 export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
+
+export type KickProjectMemberData = {
+    body: KickMemberRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/members/kick';
+};
+
+export type KickProjectMemberResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type KickProjectMemberResponse = KickProjectMemberResponses[keyof KickProjectMemberResponses];
 
 export type LeaveProjectData = {
     body?: never;

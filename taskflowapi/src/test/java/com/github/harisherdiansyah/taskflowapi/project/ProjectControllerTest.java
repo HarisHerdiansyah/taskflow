@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.GlobalExceptionHandler;
+import com.github.harisherdiansyah.taskflowapi.project.dto.KickMemberRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
@@ -225,6 +226,26 @@ class ProjectControllerTest {
     verify(projectService).leaveProject("TFC", userId);
     verify(projectService).transferAdmin("TFC", userId, targetUserId);
     verify(projectService).updateMemberRole("TFC", userId, targetUserId, ProjectRole.maintainer);
+  }
+
+  @Test
+  void kickProjectMember_validatesPayloadAndDelegates() throws Exception {
+    UUID targetUserId = UUID.randomUUID();
+    doNothing().when(projectService).kickMember("TFC", userId, targetUserId);
+
+    mockMvc.perform(post("/api/projects/TFC/members/kick")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(targetUserId))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(post("/api/projects/TFC/members/kick")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(null))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors.userId").exists());
+
+    verify(projectService).kickMember("TFC", userId, targetUserId);
   }
 }
 

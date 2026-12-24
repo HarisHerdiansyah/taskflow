@@ -29,6 +29,7 @@ import org.springframework.web.context.WebApplicationContext;
 import com.github.harisherdiansyah.taskflowapi.auth.AuthenticationRepository;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.JwtUtil;
+import com.github.harisherdiansyah.taskflowapi.project.dto.KickMemberRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.NewProjectRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.TransferAdminRequest;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateMemberRoleRequest;
@@ -462,6 +463,128 @@ class ProjectIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + teammateToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("on_going"));
+  }
+
+  @Test
+  void kickMember_enforcesRoleHierarchyAndArchivedGuard() throws Exception {
+    User admin = authRepo.saveAndFlush(User.builder()
+        .username("kick_admin")
+        .email("kick_admin@example.com")
+        .firstName("Kick")
+        .lastName("Admin")
+        .password("hashed-password")
+        .build());
+    User maintainerA = authRepo.saveAndFlush(User.builder()
+        .username("kick_maint_a")
+        .email("kick_maint_a@example.com")
+        .firstName("Maint")
+        .lastName("Alpha")
+        .password("hashed-password")
+        .build());
+    User maintainerB = authRepo.saveAndFlush(User.builder()
+        .username("kick_maint_b")
+        .email("kick_maint_b@example.com")
+        .firstName("Maint")
+        .lastName("Beta")
+        .password("hashed-password")
+        .build());
+    User regularMember = authRepo.saveAndFlush(User.builder()
+        .username("kick_member")
+        .email("kick_member@example.com")
+        .firstName("Regular")
+        .lastName("Member")
+        .password("hashed-password")
+        .build());
+
+    String adminToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(admin.getId())
+        .username(admin.getUsername())
+        .email(admin.getEmail())
+        .build());
+    String maintAToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(maintainerA.getId())
+        .username(maintainerA.getUsername())
+        .email(maintainerA.getEmail())
+        .build());
+    String memberToken = jwtUtil.generateAccessToken(UserPrincipal.builder()
+        .id(regularMember.getId())
+        .username(regularMember.getUsername())
+        .email(regularMember.getEmail())
+        .build());
+
+    mockMvc.perform(post("/api/projects")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                new NewProjectRequest("Kick Project", "KCK1", "Kick RBAC flow"))))
+        .andExpect(status().isCreated());
+
+    Project project = projectRepo.findByCodePrefix("KCK1").orElseThrow();
+    projectMemberRepo.saveAndFlush(ProjectMember.builder()
+        .project(project)
+        .user(maintainerA)
+        .role(ProjectRole.maintainer)
+        .build());
+    projectMemberRepo.saveAndFlush(ProjectMember.builder()
+        .project(project)
+        .user(maintainerB)
+        .role(ProjectRole.maintainer)
+        .build());
+    projectMemberRepo.saveAndFlush(ProjectMember.builder()
+        .project(project)
+        .user(regularMember)
+        .role(ProjectRole.member)
+        .build());
+
+    // Member cannot kick anyone
+    mockMvc.perform(post("/api/projects/KCK1/members/kick")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(maintainerB.getId()))))
+        .andExpect(status().isForbidden());
+
+    // Maintainer cannot kick admin or another maintainer
+    mockMvc.perform(post("/api/projects/KCK1/members/kick")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + maintAToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(admin.getId()))))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(post("/api/projects/KCK1/members/kick")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + maintAToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(maintainerB.getId()))))
+        .andExpect(status().isForbidden());
+
+    // Maintainer can kick regular member -> kicked user loses project access
+    mockMvc.perform(post("/api/projects/KCK1/members/kick")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + maintAToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(regularMember.getId()))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
+
+    mockMvc.perform(get("/api/projects/KCK1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+        .andExpect(status().isForbidden());
+
+    // Admin can kick maintainer
+    mockMvc.perform(post("/api/projects/KCK1/members/kick")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(maintainerB.getId()))))
+        .andExpect(status().isOk());
+
+    // Archived project blocks kick
+    mockMvc.perform(delete("/api/projects/KCK1")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(post("/api/projects/KCK1/members/kick")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(new KickMemberRequest(maintainerA.getId()))))
+        .andExpect(status().isForbidden());
   }
 }
 

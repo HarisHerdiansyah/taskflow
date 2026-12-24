@@ -53,7 +53,7 @@ function ActionFooter({
   const declineMutate = useMutation({
     ...declineInvitationMutation({ client: apiClient }),
     onSuccess: (data) => {
-      toast.success(data.message ?? "Invitation accepted.");
+      toast.success(data.message ?? "Invitation declined.");
       router.replace("/dashboard");
     },
     onError: (error) => {

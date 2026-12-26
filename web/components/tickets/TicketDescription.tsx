@@ -1,4 +1,3 @@
-import { Card, CardContent } from "@/components/ui/card";
 import ReactMarkdown from "react-markdown";
 
 interface TicketDescriptionProps {

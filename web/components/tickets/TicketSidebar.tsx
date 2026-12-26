@@ -1,14 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronsUp, ChevronUp, Minus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
+import { apiClient } from "@/lib/api/client";
+import type { TicketInfoResponse } from "@/lib/api/generated";
 import {
-  STATUS_COLOR,
-  STATUS_LABEL,
-  TICKET_STATUSES,
-  type TicketStatus,
-} from "@/lib/ticket-status";
+  getProjectMembersOptions,
+  getTicketStatusesOptions,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
+import {
+  DEFAULT_STATUS_COLOR,
+  PRIORITY_META,
+  PRIORITY_OPTIONS,
+  type TicketPriority,
+} from "@/lib/ticket-priority";
 import { cn } from "@/lib/utils";
 import {
   MemberBadge,
@@ -18,62 +24,14 @@ import {
   type TicketMember,
 } from "./TicketSidebarFields";
 
+interface StatusOption {
+  id: string;
+  name: string;
+  colorHex: string;
+}
+
 interface TicketSidebarProps {
-  ticket: {
-    status?: string;
-    priority: string;
-    type: string;
-    reporter: TicketMember;
-    assignee: TicketMember;
-    dueDate?: string;
-  };
-}
-
-const PRIORITY_OPTIONS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
-type Priority = (typeof PRIORITY_OPTIONS)[number];
-
-const PRIORITY_ICONS: Record<Priority, ReactNode> = {
-  CRITICAL: <ChevronsUp className="h-4 w-4 text-red-500" />,
-  HIGH: <ChevronUp className="h-4 w-4 text-orange-500" />,
-  MEDIUM: <Minus className="h-4 w-4 text-yellow-500" />,
-  LOW: <ChevronDown className="h-4 w-4 text-blue-500" />,
-};
-
-const TEAM_MEMBERS: TicketMember[] = [
-  {
-    name: "John Doe",
-    email: "john.doe@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    name: "Jane Smith",
-    email: "jane.smith@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    name: "Alex Johnson",
-    email: "alex.johnson@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    name: "Sarah Williams",
-    email: "sarah.williams@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-];
-
-function normalizeStatus(raw?: string): TicketStatus {
-  const normalized = raw?.trim().toUpperCase().replace(/\s+/g, "_");
-  return TICKET_STATUSES.includes(normalized as TicketStatus)
-    ? (normalized as TicketStatus)
-    : "TODO";
-}
-
-function normalizePriority(raw: string): Priority {
-  const normalized = raw.trim().toUpperCase();
-  return PRIORITY_OPTIONS.includes(normalized as Priority)
-    ? (normalized as Priority)
-    : "MEDIUM";
+  ticket: TicketInfoResponse;
 }
 
 function parseOptionalDate(raw?: string): Date | undefined {
@@ -83,16 +41,79 @@ function parseOptionalDate(raw?: string): Date | undefined {
 }
 
 export default function TicketSidebar({ ticket }: TicketSidebarProps) {
-  const [status, setStatus] = useState<TicketStatus>(() =>
-    normalizeStatus(ticket.status),
+  const codePrefix = ticket.projectCodePrefix;
+
+  const { data: statusesRes } = useQuery({
+    ...getTicketStatusesOptions({
+      client: apiClient,
+      path: { codePrefix },
+    }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: membersRes } = useQuery({
+    ...getProjectMembersOptions({
+      client: apiClient,
+      path: { codePrefix },
+    }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const [statusId, setStatusId] = useState(ticket.statusId);
+  const [assigneeId, setAssigneeId] = useState<string | null>(
+    ticket.assigneeId ?? null,
   );
-  const [priority, setPriority] = useState<Priority>(() =>
-    normalizePriority(ticket.priority),
-  );
-  const [assignee, setAssignee] = useState<TicketMember>(ticket.assignee);
+  const [priority, setPriority] = useState<TicketPriority>(ticket.priority);
   const [dueDate, setDueDate] = useState<Date | undefined>(() =>
     parseOptionalDate(ticket.dueDate),
   );
+
+  useEffect(() => {
+    setStatusId(ticket.statusId);
+    setAssigneeId(ticket.assigneeId ?? null);
+    setPriority(ticket.priority);
+    setDueDate(parseOptionalDate(ticket.dueDate));
+  }, [ticket]);
+
+  const statusOptions: StatusOption[] =
+    statusesRes?.data?.map((s) => ({
+      id: s.id,
+      name: s.name,
+      colorHex: s.colorHex,
+    })) ?? [
+      {
+        id: ticket.statusId,
+        name: ticket.status,
+        colorHex: DEFAULT_STATUS_COLOR,
+      },
+    ];
+
+  const selectedStatus: StatusOption =
+    statusOptions.find((s) => s.id === statusId) ?? {
+      id: ticket.statusId,
+      name: ticket.status,
+      colorHex: DEFAULT_STATUS_COLOR,
+    };
+
+  const memberOptions: TicketMember[] =
+    membersRes?.data?.map((m) => ({
+      userId: m.userId,
+      userName: m.userName,
+    })) ?? [];
+
+  const selectedAssignee: TicketMember | null =
+    memberOptions.find((m) => m.userId === assigneeId) ??
+    (assigneeId && ticket.assignee
+      ? { userId: assigneeId, userName: ticket.assignee }
+      : null);
+
+  const reporter: TicketMember | null =
+    ticket.reporterId && ticket.reporter
+      ? { userId: ticket.reporterId, userName: ticket.reporter }
+      : null;
+
+  // TODO(api): integrate PATCH /api/tickets/{ticketCode} (updateTicketMutation)
+  // when Save Changes action is ready.
 
   return (
     <Card>
@@ -100,34 +121,32 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
         <div className="space-y-4 pt-6">
           <SidebarDropdownField
             label="Status"
-            value={status}
-            options={TICKET_STATUSES}
-            getOptionKey={(option) => option}
-            onSelect={setStatus}
+            value={selectedStatus}
+            options={statusOptions}
+            getOptionKey={(option) => option.id}
+            onSelect={(option) => setStatusId(option.id)}
             renderItem={(option) => (
               <>
                 <span
-                  className={cn(
-                    "inline-block h-2 w-2 rounded-full",
-                    STATUS_COLOR[option],
-                  )}
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: option.colorHex }}
                 />
-                <span className="text-sm">{STATUS_LABEL[option]}</span>
+                <span className="text-sm">{option.name}</span>
               </>
             )}
           />
 
           <SidebarDropdownField
             label="Assignee"
-            value={assignee}
-            options={TEAM_MEMBERS}
-            getOptionKey={(member) => member.email}
-            onSelect={setAssignee}
+            value={selectedAssignee}
+            options={memberOptions}
+            getOptionKey={(member) => member?.userId ?? "unassigned"}
+            onSelect={(member) => setAssigneeId(member?.userId ?? null)}
             renderItem={(member) => <MemberBadge member={member} />}
           />
 
           <SidebarField label="Reporter">
-            <MemberBadge member={ticket.reporter} />
+            <MemberBadge member={reporter} emptyLabel="Unknown" />
           </SidebarField>
 
           <SidebarDropdownField
@@ -136,12 +155,19 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             options={PRIORITY_OPTIONS}
             getOptionKey={(option) => option}
             onSelect={setPriority}
-            renderItem={(option) => (
-              <>
-                {PRIORITY_ICONS[option]}
-                <span className="text-sm">{option}</span>
-              </>
-            )}
+            renderItem={(option) => {
+              const {
+                label,
+                icon: PriorityIcon,
+                colorClass,
+              } = PRIORITY_META[option];
+              return (
+                <>
+                  <PriorityIcon className={cn("h-4 w-4", colorClass)} />
+                  <span className="text-sm">{label}</span>
+                </>
+              );
+            }}
           />
 
           <SidebarDatePickerField

@@ -241,8 +241,8 @@ export const zChangePasswordRequest = z.object({
 });
 
 export const zUpdateTicketRequest = z.object({
-    title: z.string().min(0).max(255).regex(/(?s).*\S.*/).optional(),
-    description: z.string().regex(/(?s).*\S.*/).optional(),
+    title: z.string().min(0).max(255).regex(/[\s\S]*\S[\s\S]*/).optional(),
+    description: z.string().regex(/[\s\S]*\S[\s\S]*/).optional(),
     statusId: z.string().uuid().optional(),
     assigneeId: z.string().uuid().optional(),
     priority: z.enum([
@@ -326,7 +326,9 @@ export const zProjectTicketResponse = z.object({
         'high',
         'critical'
     ]),
-    status: z.string()
+    status: z.string(),
+    assignee: z.string().optional(),
+    dueDate: z.string().datetime()
 });
 
 export const zProjectTicketsBoardResponse = z.object({

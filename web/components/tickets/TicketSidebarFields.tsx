@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { CalendarIcon, ChevronDown } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -17,9 +17,8 @@ import {
 import { cn } from "@/lib/utils";
 
 export interface TicketMember {
-  name: string;
-  email: string;
-  avatar: string;
+  userId: string;
+  userName: string;
 }
 
 interface SidebarFieldProps {
@@ -60,6 +59,7 @@ export function SidebarDropdownField<T>({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="flex items-center gap-2 h-auto p-1"
@@ -84,18 +84,26 @@ export function SidebarDropdownField<T>({
   );
 }
 
-/** Displays a user avatar paired with their display name. */
-export function MemberBadge({ member }: { member: TicketMember }) {
+/** Displays a user avatar paired with their display name, or an unassigned label. */
+export function MemberBadge({
+  member,
+  emptyLabel = "Unassigned",
+}: {
+  member: TicketMember | null;
+  emptyLabel?: string;
+}) {
+  if (!member) {
+    return <span className="text-sm text-muted-foreground">{emptyLabel}</span>;
+  }
+
   return (
     <div className="flex items-center gap-2">
       <Avatar className="h-6 w-6">
-        <AvatarImage
-          src={member.avatar || "/placeholder.svg"}
-          alt={member.name}
-        />
-        <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
+        <AvatarFallback className="text-xs">
+          {member.userName.charAt(0).toUpperCase()}
+        </AvatarFallback>
       </Avatar>
-      <span className="text-sm">{member.name}</span>
+      <span className="text-sm">{member.userName}</span>
     </div>
   );
 }

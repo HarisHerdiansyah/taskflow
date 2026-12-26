@@ -1,12 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReactMarkdown from "react-markdown";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type HistoryEntry = {
   id: string;
@@ -21,33 +17,15 @@ interface TicketDetailProps {
   code: string;
   title: string;
   description: string;
-  initialDeliverable?: string;
-  history: HistoryEntry[];
+  history?: HistoryEntry[];
 }
 
 export default function TicketDetail({
   code,
   title,
   description,
-  initialDeliverable = "",
-  history: initialHistory,
+  history = [],
 }: TicketDetailProps) {
-  const [deliverable, setDeliverable] = useState(initialDeliverable);
-  const [history, setHistory] = useState(initialHistory);
-
-  const log = (action: string, oldValue: string, newValue: string) =>
-    setHistory((h) => [
-      {
-        id: `h-${Date.now()}`,
-        user: "John Doe",
-        action,
-        oldValue,
-        newValue,
-        createdAt: new Date().toISOString(),
-      },
-      ...h,
-    ]);
-
   return (
     <Card className="col-span-2">
       <CardContent className="space-y-6">
@@ -62,7 +40,9 @@ export default function TicketDetail({
               [{code}] {title}
             </h2>
 
-            <ReactMarkdown>{description}</ReactMarkdown>
+            <div className="tiptap text-sm">
+              <ReactMarkdown>{description}</ReactMarkdown>
+            </div>
           </TabsContent>
 
           <TabsContent value="history" className="space-y-4 pt-4">

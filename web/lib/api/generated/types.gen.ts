@@ -322,6 +322,8 @@ export type ProjectTicketResponse = {
     title: string;
     priority: 'low' | 'medium' | 'high' | 'critical';
     status: string;
+    assignee?: string;
+    dueDate: string;
 };
 
 export type ProjectTicketsBoardResponse = {

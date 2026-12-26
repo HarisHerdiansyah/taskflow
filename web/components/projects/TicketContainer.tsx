@@ -1,51 +1,44 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
-import TicketCard from "./TicketCard";
-import { STATUS_COLOR, STATUS_LABEL, TicketStatus } from "@/lib/ticket-status";
+import type {
+  BoardStatusResponse,
+  ProjectTicketResponse,
+} from "@/lib/api/generated";
 import { cn } from "@/lib/utils";
+import TicketCard from "./TicketCard";
 
-type TicketContainerProps = {
-  status: TicketStatus;
-  tickets: { id: string; title: string; status: TicketStatus }[];
-  canDragClosed: boolean;
-};
+interface TicketContainerProps {
+  workflow: BoardStatusResponse;
+  tickets: ProjectTicketResponse[];
+}
 
 export default function TicketContainer({
-  status,
+  workflow,
   tickets,
-  canDragClosed,
 }: TicketContainerProps) {
   const { setNodeRef, isOver } = useDroppable({
-    id: status,
-    data: { status },
+    id: workflow.id,
+    data: { workflow },
   });
 
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "bg-gray-200 p-2 h-screen min-w-[300px] shrink-0 space-y-2 transition-colors",
-        isOver && "bg-gray-300"
+        "bg-gray-200 p-2 min-h-screen min-w-[300px] shrink-0 space-y-2 transition-colors rounded-md",
+        isOver && "bg-gray-300",
       )}
     >
       <div
-        className={cn(
-          "w-full p-2 flex justify-between items-center",
-          STATUS_COLOR[status]
-        )}
+        className="w-full p-2 rounded-sm flex justify-between items-center"
+        style={{ backgroundColor: workflow.colorHex }}
       >
-        <p className="text-white font-semibold">{STATUS_LABEL[status]}</p>
+        <p className="text-white font-semibold">{workflow.status}</p>
         <span className="text-white text-sm">{tickets.length}</span>
       </div>
-      {tickets.map((tx) => (
-        <TicketCard
-          key={tx.id}
-          id={tx.id}
-          title={tx.title}
-          status={tx.status}
-          locked={tx.status === "CLOSED" && !canDragClosed}
-        />
+      {tickets.map((ticket) => (
+        <TicketCard key={ticket.id} ticket={ticket} />
       ))}
     </div>
   );

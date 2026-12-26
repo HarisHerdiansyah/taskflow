@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { format } from "date-fns";
+import { endOfDay, format } from "date-fns";
 import {
   CalendarIcon,
-  Loader2,
+  ChevronDown,
   ChevronsUp,
   ChevronUp,
+  Loader2,
   Minus,
-  ChevronDown,
+  Plus,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -39,6 +40,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import {
   Select,
   SelectContent,
@@ -46,107 +48,87 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RichTextEditor } from "@/components/ui/rich-text-editor";
-import { Plus } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  createTicketMutation,
+  getProjectMembersOptions,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
+import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
-import { PRIORITIES } from "@/lib/ticket-status";
-import { CURRENT_PROJECT_KEY } from "@/lib/mock-session";
 
-// Mock team members data
-const teamMembers = [
-  {
-    id: "1",
-    name: "John Doe",
-    email: "john.doe@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: "2",
-    name: "Jane Smith",
-    email: "jane.smith@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: "3",
-    name: "Alex Johnson",
-    email: "alex.johnson@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: "4",
-    name: "Sarah Williams",
-    email: "sarah.williams@example.com",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-];
+const TICKET_PRIORITIES = ["critical", "high", "medium", "low"] as const;
 
 const ticketFormSchema = z.object({
-  title: z.string().min(5, { message: "Title must be at least 5 characters" }),
-  description: z
+  title: z
     .string()
-    .min(10, { message: "Description must be at least 10 characters" }),
-  assigneeId: z.string({ required_error: "Please select an assignee" }),
-  priority: z.enum(PRIORITIES, {
+    .trim()
+    .min(1, { message: "Title is required" })
+    .max(255, { message: "Title must not exceed 255 characters" }),
+  description: z.string().trim().min(1, { message: "Description is required" }),
+  assigneeId: z.string().min(1, { message: "Please select an assignee" }),
+  priority: z.enum(TICKET_PRIORITIES, {
     required_error: "Please select a priority level",
   }),
-  deadline: z.date({ required_error: "Please select a deadline" }),
+  dueDate: z.date({ required_error: "Please select a due date" }),
 });
 
 type TicketFormValues = z.infer<typeof ticketFormSchema>;
 
-export default function TicketDialog({
-  projectKey = CURRENT_PROJECT_KEY,
-}: {
-  projectKey?: string;
-}) {
+interface TicketDialogProps {
+  codePrefix: string;
+}
+
+export default function TicketDialog({ codePrefix }: TicketDialogProps) {
   const [open, setOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const generateTicketCode = () => {
-    const prefix = projectKey;
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    return `${prefix}-${randomNum}`;
-  };
+  // const queryClient = useQueryClient();
 
-  const [ticketCode] = useState(generateTicketCode());
+  const { data: membersRes } = useQuery({
+    ...getProjectMembersOptions({
+      client: apiClient,
+      path: { codePrefix },
+    }),
+    enabled: open,
+    staleTime: 5 * 60 * 1000,
+  });
+  const members = membersRes?.data ?? [];
 
   const form = useForm<TicketFormValues>({
     resolver: zodResolver(ticketFormSchema),
     defaultValues: {
       title: "",
       description: "",
-      priority: "MEDIUM",
+      assigneeId: "",
+      priority: "medium",
     },
   });
 
-  async function onSubmit(data: TicketFormValues) {
-    setIsSubmitting(true);
+  const isSubmitting = form.formState.isSubmitting;
 
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      const assignee = teamMembers.find(
-        (member) => member.id === data.assigneeId
-      );
-
-      const ticketData = {
-        code: ticketCode,
-        ...data,
-        assignee,
-        createdAt: new Date().toISOString(),
-      };
-
-      console.log("Ticket created:", ticketData);
-
-      toast("Ticket Created");
+  const createTicketMutate = useMutation({
+    ...createTicketMutation({ client: apiClient }),
+    onSuccess: (data) => {
       setOpen(false);
+      toast.success(data.message ?? "Ticket created.");
       form.reset();
-    } catch (error) {
-      console.error("Failed to create ticket:", error);
-      toast("Failed to create ticket. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+      // query invalidate nanti di sini
+    },
+    onError: (error) => {
+      toast.error(error.message ?? "Failed to create ticket. Try again later.");
+    },
+  });
+
+  function onSubmit(values: TicketFormValues) {
+    createTicketMutate.mutate({
+      path: { codePrefix },
+      body: {
+        title: values.title,
+        description: values.description,
+        assigneeId: values.assigneeId,
+        priority: values.priority,
+        dueDate: endOfDay(values.dueDate).toISOString(),
+      },
+    });
   }
 
   return (
@@ -169,14 +151,6 @@ export default function TicketDialog({
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-6 py-4"
           >
-            {/* Ticket Code (Auto-generated) */}
-            <div className="grid grid-cols-4 items-center gap-4">
-              <label className="text-sm font-medium">Ticket Code</label>
-              <div className="col-span-3">
-                <Input value={ticketCode} disabled className="bg-muted" />
-              </div>
-            </div>
-
             {/* Title */}
             <FormField
               control={form.control}
@@ -224,33 +198,28 @@ export default function TicketDialog({
                 <FormItem className="grid grid-cols-4 items-center gap-4">
                   <FormLabel className="text-right">Assignee</FormLabel>
                   <div className="col-span-3">
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select team member" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {teamMembers.map((member) => (
+                        {members.map((member) => (
                           <SelectItem
-                            key={member.id}
-                            value={member.id}
+                            key={member.userId}
+                            value={member.userId}
                             className="flex items-center gap-2"
                           >
                             <div className="flex items-center gap-2">
                               <Avatar className="h-6 w-6">
-                                <AvatarImage
-                                  src={member.avatar || "/placeholder.svg"}
-                                  alt={member.name}
-                                />
                                 <AvatarFallback>
-                                  {member.name.charAt(0)}
+                                  {member.userName.charAt(0).toUpperCase()}
                                 </AvatarFallback>
                               </Avatar>
-                              <span>{member.name}</span>
+                              <span className="capitalize">
+                                {member.userName}
+                              </span>
                             </div>
                           </SelectItem>
                         ))}
@@ -270,29 +239,26 @@ export default function TicketDialog({
                 <FormItem className="grid grid-cols-4 items-center gap-4">
                   <FormLabel className="text-right">Priority</FormLabel>
                   <div className="col-span-3">
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select priority" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="CRITICAL">
+                        <SelectItem value="critical">
                           <ChevronsUp className="h-4 w-4 text-red-500" />
                           Critical
                         </SelectItem>
-                        <SelectItem value="HIGH">
+                        <SelectItem value="high">
                           <ChevronUp className="h-4 w-4 text-orange-500" />
                           High
                         </SelectItem>
-                        <SelectItem value="MEDIUM">
+                        <SelectItem value="medium">
                           <Minus className="h-4 w-4 text-yellow-500" />
                           Medium
                         </SelectItem>
-                        <SelectItem value="LOW">
+                        <SelectItem value="low">
                           <ChevronDown className="h-4 w-4 text-blue-500" />
                           Low
                         </SelectItem>
@@ -304,27 +270,28 @@ export default function TicketDialog({
               )}
             />
 
-            {/* Deadline */}
+            {/* Due Date */}
             <FormField
               control={form.control}
-              name="deadline"
+              name="dueDate"
               render={({ field }) => (
                 <FormItem className="grid grid-cols-4 items-center gap-4">
-                  <FormLabel className="text-right">Deadline</FormLabel>
+                  <FormLabel className="text-right">Due Date</FormLabel>
                   <div className="col-span-3">
                     <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>
                           <Button
-                            variant={"outline"}
-                            className={`w-full justify-start text-left font-normal ${
+                            type="button"
+                            variant="outline"
+                            className={`justify-start text-left font-normal ${
                               !field.value && "text-muted-foreground"
                             }`}
                           >
                             <CalendarIcon className="mr-2 h-4 w-4" />
                             {field.value
                               ? format(field.value, "PPP")
-                              : "Select deadline"}
+                              : "Select due date"}
                           </Button>
                         </FormControl>
                       </PopoverTrigger>
@@ -334,7 +301,7 @@ export default function TicketDialog({
                           selected={field.value}
                           onSelect={field.onChange}
                           initialFocus
-                          disabled={(date) => date < new Date()}
+                          disabled={{ before: new Date() }}
                         />
                       </PopoverContent>
                     </Popover>

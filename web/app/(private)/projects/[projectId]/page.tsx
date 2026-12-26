@@ -20,10 +20,10 @@ export default async function ProjectsPage({
               Project Settings
             </Link>
           </Button>
-          <TicketDialog />
+          <TicketDialog codePrefix={projectId} />
         </div>
       </div>
-      <KanbanBoard />
+      <KanbanBoard codePrefix={projectId} />
     </>
   );
 }

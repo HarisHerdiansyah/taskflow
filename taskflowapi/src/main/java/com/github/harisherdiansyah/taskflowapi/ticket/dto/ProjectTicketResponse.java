@@ -1,0 +1,13 @@
+package com.github.harisherdiansyah.taskflowapi.ticket.dto;
+
+import com.github.harisherdiansyah.taskflowapi.ticket.TicketPriority;
+import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
+
+public record ProjectTicketResponse(
+  @NotNull UUID id,
+  @NotNull String code,
+  @NotNull String title,
+  @NotNull TicketPriority priority,
+  @NotNull String status
+) {}

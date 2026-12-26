@@ -1,17 +1,8 @@
 package com.github.harisherdiansyah.taskflowapi.ticket;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.type.SqlTypes;
-
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
 import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -25,6 +16,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -32,6 +25,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Getter
@@ -40,10 +37,14 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"project", "ticketStatus", "reporter", "assignee"})
+@ToString(exclude = { "project", "ticketStatus", "reporter", "assignee" })
 @Table(
-    name = "tickets",
-    uniqueConstraints = @UniqueConstraint(name = "ticket_code_unq", columnNames = {"project_id", "code"}))
+  name = "tickets",
+  uniqueConstraints = @UniqueConstraint(
+    name = "ticket_code_unq",
+    columnNames = { "project_id", "code" }
+  )
+)
 public class Ticket {
 
   @Id

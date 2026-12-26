@@ -1,22 +1,134 @@
 package com.github.harisherdiansyah.taskflowapi.ticket;
 
+import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
+import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
-
 @Repository
 public interface TicketRepository extends JpaRepository<Ticket, UUID> {
   long countByTicketStatusId(UUID ticketStatusId);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
-  @Query("UPDATE Ticket t SET t.ticketStatus = :targetStatus WHERE t.ticketStatus.id = :sourceStatusId")
+  @Query(
+    "UPDATE Ticket t SET t.ticketStatus = :targetStatus WHERE t.ticketStatus.id = :sourceStatusId"
+  )
   int reassignTicketsToStatus(
-      @Param("sourceStatusId") UUID sourceStatusId,
-      @Param("targetStatus") TicketStatus targetStatus);
+    @Param("sourceStatusId") UUID sourceStatusId,
+    @Param("targetStatus") TicketStatus targetStatus
+  );
+
+  /** Atomically increments and returns the project's next ticket counter value. */
+  @Query(
+    value = """
+      UPDATE projects
+      SET ticket_counter = ticket_counter + 1
+      WHERE code_prefix = :codePrefix
+      RETURNING ticket_counter
+    """,
+    nativeQuery = true
+  )
+  Integer incrementAndGetTicketCounter(@Param("codePrefix") String codePrefix);
+
+  @Query(
+    """
+    SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse(
+      ts.id, ts.name, ts.sortOrder, ts.colorHex, ts.isDone
+    )
+    FROM TicketStatus ts
+    JOIN ts.project p
+    WHERE p.codePrefix = :codePrefix
+    ORDER BY ts.sortOrder ASC
+    """
+  )
+  List<BoardStatusResponse> findBoardStatuses(
+    @Param("codePrefix") String codePrefix
+  );
+
+  @Query(
+    """
+    SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse(
+        t.id,
+        t.code,
+        t.title,
+        t.priority,
+        ts.name
+    )
+    FROM Ticket t
+    JOIN t.ticketStatus ts
+    JOIN t.project p
+    JOIN p.members pmCaller
+    WHERE p.codePrefix = :codePrefix
+      AND pmCaller.user.id = :userId
+      AND (
+        pmCaller.role IN :privilegedRoles
+        OR t.isVisibleToMember = true
+      )
+    ORDER BY ts.sortOrder ASC, t.createdAt DESC
+    """
+  )
+  List<ProjectTicketResponse> findProjectTickets(
+    @Param("codePrefix") String codePrefix,
+    @Param("userId") UUID userId,
+    @Param("privilegedRoles") List<ProjectRole> privilegedRoles
+  );
+
+  @Query(
+    """
+    SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse(
+        t.id,
+        t.code,
+        p.codePrefix,
+        t.title,
+        t.description,
+        ts.id,
+        ts.name,
+        uAssignee.id,
+        CASE
+          WHEN uAssignee.id IS NOT NULL
+          THEN CONCAT(uAssignee.firstName, ' ', uAssignee.lastName)
+          ELSE NULL
+        END,
+        uReporter.id,
+        CASE
+          WHEN uReporter.id IS NOT NULL
+          THEN CONCAT(uReporter.firstName, ' ', uReporter.lastName)
+          ELSE NULL
+        END,
+        t.priority,
+        t.dueDate,
+        t.version
+    )
+    FROM Ticket t
+    JOIN t.ticketStatus ts
+    JOIN t.project p
+    JOIN p.members pmCaller
+    LEFT JOIN t.assignee pmAssignee
+    LEFT JOIN pmAssignee.user uAssignee
+    LEFT JOIN t.reporter pmReporter
+    LEFT JOIN pmReporter.user uReporter
+    WHERE t.code = :code
+      AND pmCaller.user.id = :userId
+      AND (
+        pmCaller.role IN :privilegedRoles
+        OR t.isVisibleToMember = true
+      )
+    """
+  )
+  Optional<TicketInfoResponse> findTicketDetail(
+    @Param("code") String code,
+    @Param("userId") UUID userId,
+    @Param("privilegedRoles") List<ProjectRole> privilegedRoles
+  );
+
+  Optional<Ticket> findByCode(String code);
 }

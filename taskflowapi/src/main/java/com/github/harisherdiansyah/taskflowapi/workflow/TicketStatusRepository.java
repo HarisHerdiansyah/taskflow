@@ -15,6 +15,8 @@ import com.github.harisherdiansyah.taskflowapi.workflow.dto.TicketStatusResponse
 public interface TicketStatusRepository extends JpaRepository<TicketStatus, UUID> {
   List<TicketStatus> findAllByProjectIdOrderBySortOrderAsc(UUID projectId);
 
+  Optional<TicketStatus> findFirstByProjectIdOrderBySortOrderAsc(UUID projectId);
+
   Optional<TicketStatus> findByIdAndProjectId(UUID id, UUID projectId);
 
   boolean existsByProjectIdAndNameIgnoreCase(UUID projectId, String name);

@@ -87,6 +87,43 @@ export type TransferAdminRequest = {
     targetUserId: string;
 };
 
+export type CreateTicketRequest = {
+    title: string;
+    description: string;
+    assigneeId: string;
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    dueDate: string;
+};
+
+export type ApiResponseTicketInfoResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: TicketInfoResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type TicketInfoResponse = {
+    id: string;
+    code: string;
+    projectCodePrefix: string;
+    title: string;
+    description: string;
+    statusId: string;
+    status: string;
+    assigneeId?: string;
+    assignee?: string;
+    reporterId?: string;
+    reporter?: string;
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    dueDate: string;
+    version?: number;
+};
+
 export type KickMemberRequest = {
     userId: string;
 };
@@ -202,6 +239,15 @@ export type ChangePasswordRequest = {
     newPassword: string;
 };
 
+export type UpdateTicketRequest = {
+    title?: string;
+    description?: string;
+    statusId?: string;
+    assigneeId?: string;
+    priority?: 'low' | 'medium' | 'high' | 'critical';
+    dueDate?: string;
+};
+
 export type UpdateProjectRequest = {
     name: string;
     description: string;
@@ -248,6 +294,41 @@ export type ProjectAggregateResponse = {
     projectStatus: 'on_hold' | 'on_going' | 'archived' | 'done';
     totalTicket?: number;
     totalMember?: number;
+};
+
+export type ApiResponseProjectTicketsBoardResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: ProjectTicketsBoardResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type BoardStatusResponse = {
+    id: string;
+    status: string;
+    sortOrder?: number;
+    colorHex: string;
+    isDone?: boolean;
+};
+
+export type ProjectTicketResponse = {
+    id: string;
+    code: string;
+    title: string;
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    status: string;
+};
+
+export type ProjectTicketsBoardResponse = {
+    workflows: Array<BoardStatusResponse>;
+    tickets: {
+        [key: string]: Array<ProjectTicketResponse>;
+    };
 };
 
 export type ApiResponseListProjectMemberResponse = {
@@ -436,6 +517,42 @@ export type TransferAdminResponses = {
 };
 
 export type TransferAdminResponse = TransferAdminResponses[keyof TransferAdminResponses];
+
+export type GetProjectTicketsData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/tickets';
+};
+
+export type GetProjectTicketsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseProjectTicketsBoardResponse;
+};
+
+export type GetProjectTicketsResponse = GetProjectTicketsResponses[keyof GetProjectTicketsResponses];
+
+export type CreateTicketData = {
+    body: CreateTicketRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/tickets';
+};
+
+export type CreateTicketResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketInfoResponse;
+};
+
+export type CreateTicketResponse = CreateTicketResponses[keyof CreateTicketResponses];
 
 export type KickProjectMemberData = {
     body: KickMemberRequest;
@@ -778,6 +895,42 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type GetTicketDetailData = {
+    body?: never;
+    path: {
+        ticketCode: string;
+    };
+    query?: never;
+    url: '/api/tickets/{ticketCode}';
+};
+
+export type GetTicketDetailResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketInfoResponse;
+};
+
+export type GetTicketDetailResponse = GetTicketDetailResponses[keyof GetTicketDetailResponses];
+
+export type UpdateTicketData = {
+    body: UpdateTicketRequest;
+    path: {
+        ticketCode: string;
+    };
+    query?: never;
+    url: '/api/tickets/{ticketCode}';
+};
+
+export type UpdateTicketResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseTicketInfoResponse;
+};
+
+export type UpdateTicketResponse = UpdateTicketResponses[keyof UpdateTicketResponses];
 
 export type ArchiveProjectData = {
     body?: never;

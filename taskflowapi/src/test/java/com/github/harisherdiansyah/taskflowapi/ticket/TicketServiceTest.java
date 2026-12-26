@@ -134,20 +134,25 @@ class TicketServiceTest {
       new BoardStatusResponse(todoStatus.getId(), "TODO", 0, "#64748B", false),
       new BoardStatusResponse(doneStatus.getId(), "DONE", 2, "#0D9488", true)
     );
+    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC).plusDays(3);
     List<ProjectTicketResponse> tickets = List.of(
       new ProjectTicketResponse(
         UUID.randomUUID(),
         "TF-1",
         "Setup API",
         TicketPriority.high,
-        "TODO"
+        "TODO",
+        "John Member",
+        dueDate
       ),
       new ProjectTicketResponse(
         UUID.randomUUID(),
         "TF-2",
         "Ship UI",
         TicketPriority.low,
-        "DONE"
+        "DONE",
+        null,
+        dueDate
       )
     );
 

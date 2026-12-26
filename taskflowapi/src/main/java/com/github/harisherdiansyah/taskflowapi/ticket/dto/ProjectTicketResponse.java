@@ -2,6 +2,7 @@ package com.github.harisherdiansyah.taskflowapi.ticket.dto;
 
 import com.github.harisherdiansyah.taskflowapi.ticket.TicketPriority;
 import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record ProjectTicketResponse(
@@ -9,5 +10,7 @@ public record ProjectTicketResponse(
   @NotNull String code,
   @NotNull String title,
   @NotNull TicketPriority priority,
-  @NotNull String status
+  @NotNull String status,
+  String assignee,
+  @NotNull OffsetDateTime dueDate
 ) {}

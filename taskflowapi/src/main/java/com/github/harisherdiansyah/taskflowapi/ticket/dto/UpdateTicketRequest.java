@@ -8,10 +8,13 @@ import java.util.UUID;
 
 public record UpdateTicketRequest(
   @Size(max = 255, message = "Title must not exceed 255 characters")
-  @Pattern(regexp = "(?s).*\\S.*", message = "Title must not be blank")
+  @Pattern(regexp = "[\\s\\S]*\\S[\\s\\S]*", message = "Title must not be blank")
   String title,
 
-  @Pattern(regexp = "(?s).*\\S.*", message = "Description must not be blank")
+  @Pattern(
+    regexp = "[\\s\\S]*\\S[\\s\\S]*",
+    message = "Description must not be blank"
+  )
   String description,
 
   UUID statusId,

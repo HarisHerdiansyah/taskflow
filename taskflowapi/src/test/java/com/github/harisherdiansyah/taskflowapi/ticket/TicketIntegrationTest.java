@@ -251,7 +251,9 @@ class TicketIntegrationTest {
         )
       )
       .andExpect(status().isOk())
-      .andExpect(jsonPath("$.data.tickets.TODO.length()").value(2));
+      .andExpect(jsonPath("$.data.tickets.TODO.length()").value(2))
+      .andExpect(jsonPath("$.data.tickets.TODO[0].assignee").isNotEmpty())
+      .andExpect(jsonPath("$.data.tickets.TODO[0].dueDate").isNotEmpty());
 
     // 5. Detail endpoint respects membership & visibility
     mockMvc

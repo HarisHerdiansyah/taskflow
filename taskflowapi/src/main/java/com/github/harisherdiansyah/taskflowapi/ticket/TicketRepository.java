@@ -61,12 +61,20 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
         t.code,
         t.title,
         t.priority,
-        ts.name
+        ts.name,
+        CASE
+          WHEN uAssignee.id IS NOT NULL
+          THEN CONCAT(uAssignee.firstName, ' ', uAssignee.lastName)
+          ELSE NULL
+        END,
+        t.dueDate
     )
     FROM Ticket t
     JOIN t.ticketStatus ts
     JOIN t.project p
     JOIN p.members pmCaller
+    LEFT JOIN t.assignee pmAssignee
+    LEFT JOIN pmAssignee.user uAssignee
     WHERE p.codePrefix = :codePrefix
       AND pmCaller.user.id = :userId
       AND (

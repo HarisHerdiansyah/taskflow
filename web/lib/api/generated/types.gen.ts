@@ -122,6 +122,7 @@ export type TicketInfoResponse = {
     priority: 'low' | 'medium' | 'high' | 'critical';
     dueDate: string;
     version: number;
+    isVisibleToMember: boolean;
 };
 
 export type KickMemberRequest = {
@@ -246,6 +247,7 @@ export type UpdateTicketRequest = {
     assigneeId?: string;
     priority?: 'low' | 'medium' | 'high' | 'critical';
     dueDate?: string;
+    isVisibleToMember?: boolean;
     version: number;
 };
 
@@ -356,6 +358,7 @@ export type ProjectTicketResponse = {
     assignee?: string;
     dueDate: string;
     version: number;
+    isVisibleToMember: boolean;
 };
 
 export type ProjectTicketsBoardResponse = {

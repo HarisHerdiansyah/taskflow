@@ -68,6 +68,7 @@ export default function TicketPageContent({
           title={ticket.title}
           description={ticket.description}
           version={ticket.version}
+          isVisibleToMember={ticket.isVisibleToMember}
           readOnly={isArchived}
         />
         <TicketSidebar ticket={ticket} readOnly={isArchived} />

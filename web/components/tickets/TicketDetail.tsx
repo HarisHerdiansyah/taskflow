@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pencil } from "lucide-react";
+import { EyeOff, Loader2, Pencil } from "lucide-react";
 import { useForm } from "react-hook-form";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
 import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -59,6 +60,7 @@ interface TicketDetailProps {
   description: string;
   history?: HistoryEntry[];
   version: number;
+  isVisibleToMember: boolean;
   readOnly?: boolean;
 }
 
@@ -69,6 +71,7 @@ export default function TicketDetail({
   description,
   history = [],
   version,
+  isVisibleToMember,
   readOnly = false,
 }: TicketDetailProps) {
   const queryClient = useQueryClient();
@@ -279,9 +282,17 @@ export default function TicketDetail({
               </Form>
             ) : (
               <>
-                <h2 className="text-2xl font-semibold">
-                  [{code}] {title}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-2xl font-semibold">
+                    [{code}] {title}
+                  </h2>
+                  {!isVisibleToMember && (
+                    <Badge variant="secondary" className="gap-1 text-xs">
+                      <EyeOff className="h-3 w-3" />
+                      Hidden from members
+                    </Badge>
+                  )}
+                </div>
 
                 <div className="tiptap text-sm">
                   <ReactMarkdown>{description}</ReactMarkdown>

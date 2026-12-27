@@ -3,7 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingOverlay } from "@/components/ui/loading-overlay";
-import { apiClient } from "@/lib/api/client";
+import { Switch } from "@/components/ui/switch";
+import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage, isApiConflictError } from "@/lib/api/errors";
 import type {
   TicketInfoResponse,
@@ -11,6 +12,7 @@ import type {
 } from "@/lib/api/generated";
 import {
   getMyActiveTicketsQueryKey,
+  getProjectListQueryKey,
   getProjectMembersOptions,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
@@ -113,6 +115,13 @@ export default function TicketSidebar({
       ? { userId: ticket.reporterId, userName: ticket.reporter }
       : null;
 
+  const currentUser = getCurrentUser();
+  const currentMember = membersRes?.data?.find(
+    (m) => m.userId === currentUser?.userId,
+  );
+  const canManageVisibility =
+    currentMember?.role === "admin" || currentMember?.role === "maintainer";
+
   const queryClient = useQueryClient();
   const updateTicketMutate = useMutation({
     ...updateTicketMutation({ client: apiClient }),
@@ -135,6 +144,9 @@ export default function TicketSidebar({
         }),
         queryClient.invalidateQueries({
           queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getProjectListQueryKey({ client: apiClient }),
         }),
       ]);
       toast.success(res.message ?? "Ticket updated.");
@@ -260,6 +272,32 @@ export default function TicketSidebar({
           <SidebarField label="Reporter">
             <MemberBadge member={reporter} emptyLabel="Unknown" />
           </SidebarField>
+
+          {canManageVisibility && (
+            <>
+              <Separator />
+              <div className="space-y-1">
+                <SidebarField label="Visible to Members">
+                  <Switch
+                    checked={ticket.isVisibleToMember}
+                    disabled={controlsDisabled}
+                    onCheckedChange={(checked) => {
+                      if (checked === ticket.isVisibleToMember) return;
+                      onUpdate({
+                        isVisibleToMember: checked,
+                        version: ticket.version,
+                      });
+                    }}
+                  />
+                </SidebarField>
+                {!ticket.isVisibleToMember && (
+                  <p className="text-xs text-muted-foreground">
+                    Hidden from regular project members.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </CardContent>
     </Card>

@@ -2,9 +2,10 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import { format } from "date-fns";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
@@ -47,6 +48,7 @@ export default function TicketCard({
     <div
       className={cn(
         "w-full min-h-[104px] bg-white p-2.5 gap-2.5 rounded-md border border-black/5 shadow-xs flex flex-col justify-between",
+        !ticket.isVisibleToMember && "bg-slate-50 border-dashed border-slate-300",
         isOverlay && "shadow-lg cursor-grabbing ring-1 ring-black/5",
         !isOverlay && !disabled && "cursor-grab",
         !isOverlay && isDragging && "opacity-30",
@@ -56,11 +58,22 @@ export default function TicketCard({
       {...(isOverlay ? {} : listeners)}
       {...(isOverlay ? {} : attributes)}
     >
-      <Link href={`/tickets/${ticket.code}`}>
-        <h3 className="text-sm font-medium leading-snug line-clamp-2 hover:underline cursor-pointer">
-          [{ticket.code}] {ticket.title}
-        </h3>
-      </Link>
+      <div className="space-y-1">
+        {!ticket.isVisibleToMember && (
+          <Badge
+            variant="secondary"
+            className="w-fit gap-1 px-1.5 py-0 text-[10px] font-medium"
+          >
+            <EyeOff className="h-3 w-3" />
+            Hidden
+          </Badge>
+        )}
+        <Link href={`/tickets/${ticket.code}`} className="block">
+          <h3 className="text-sm font-medium leading-snug line-clamp-2 hover:underline cursor-pointer">
+            [{ticket.code}] {ticket.title}
+          </h3>
+        </Link>
+      </div>
       <div className="flex justify-between items-end">
         <div className="space-y-0.5">
           <p className="text-[11px] text-muted-foreground">Assigned To:</p>

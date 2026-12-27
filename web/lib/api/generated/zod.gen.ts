@@ -114,7 +114,8 @@ export const zTicketInfoResponse = z.object({
         'critical'
     ]),
     dueDate: z.string().datetime(),
-    version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' })
+    version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    isVisibleToMember: z.boolean()
 });
 
 export const zApiResponseTicketInfoResponse = z.object({
@@ -252,6 +253,7 @@ export const zUpdateTicketRequest = z.object({
         'critical'
     ]).optional(),
     dueDate: z.string().datetime().optional(),
+    isVisibleToMember: z.boolean().optional(),
     version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
@@ -363,7 +365,8 @@ export const zProjectTicketResponse = z.object({
     status: z.string(),
     assignee: z.string().optional(),
     dueDate: z.string().datetime(),
-    version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' })
+    version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    isVisibleToMember: z.boolean()
 });
 
 export const zProjectTicketsBoardResponse = z.object({

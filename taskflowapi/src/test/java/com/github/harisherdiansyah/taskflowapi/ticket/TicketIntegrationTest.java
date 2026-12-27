@@ -305,6 +305,7 @@ class TicketIntegrationTest {
                 admin.getId(),
                 TicketPriority.critical,
                 null,
+                null,
                 0
               )
             )
@@ -340,6 +341,7 @@ class TicketIntegrationTest {
                 null,
                 null,
                 null,
+                null,
                 0
               )
             )
@@ -364,7 +366,16 @@ class TicketIntegrationTest {
           .contentType(MediaType.APPLICATION_JSON)
           .content(
             objectMapper.writeValueAsString(
-              new UpdateTicketRequest("Hacked", null, null, null, null, null, 99)
+              new UpdateTicketRequest(
+                "Hacked",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                99
+              )
             )
           )
       )
@@ -377,7 +388,16 @@ class TicketIntegrationTest {
           .contentType(MediaType.APPLICATION_JSON)
           .content(
             objectMapper.writeValueAsString(
-              new UpdateTicketRequest("Hacked", null, null, null, null, null, 0)
+              new UpdateTicketRequest(
+                "Hacked",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0
+              )
             )
           )
       )
@@ -426,6 +446,7 @@ class TicketIntegrationTest {
                 null,
                 null,
                 null,
+                null,
                 1
               )
             )
@@ -441,6 +462,204 @@ class TicketIntegrationTest {
         )
       )
       .andExpect(status().isOk());
+  }
+
+  @Test
+  void updateTicket_togglesVisibilityForPrivilegedRolesOnly() throws Exception {
+    User admin = authRepo.saveAndFlush(
+      User.builder()
+        .username("vis_admin")
+        .email("vis_admin@example.com")
+        .firstName("Vis")
+        .lastName("Admin")
+        .password("hashed-password")
+        .build()
+    );
+    User member = authRepo.saveAndFlush(
+      User.builder()
+        .username("vis_member")
+        .email("vis_member@example.com")
+        .firstName("Vis")
+        .lastName("Member")
+        .password("hashed-password")
+        .build()
+    );
+
+    String adminToken = tokenFor(admin);
+    String memberToken = tokenFor(member);
+
+    mockMvc
+      .perform(
+        post("/api/projects")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new NewProjectRequest("Visibility Project", "VIS1", "Soft delete")
+            )
+          )
+      )
+      .andExpect(status().isCreated());
+
+    Project project = projectRepo.findByCodePrefix("VIS1").orElseThrow();
+    projectMemberRepo.saveAndFlush(
+      ProjectMember.builder()
+        .project(project)
+        .user(member)
+        .role(ProjectRole.member)
+        .build()
+    );
+
+    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC)
+      .plusDays(3)
+      .withNano(0);
+
+    mockMvc
+      .perform(
+        post("/api/projects/VIS1/tickets")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new CreateTicketRequest(
+                "Sensitive Ticket",
+                "Details",
+                member.getId(),
+                TicketPriority.medium,
+                dueDate
+              )
+            )
+          )
+      )
+      .andExpect(status().isCreated())
+      .andExpect(jsonPath("$.data.code").value("VIS1-1"))
+      .andExpect(jsonPath("$.data.isVisibleToMember").value(true));
+
+    // Member cannot hide a ticket
+    mockMvc
+      .perform(
+        patch("/api/tickets/VIS1-1")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new UpdateTicketRequest(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                0
+              )
+            )
+          )
+      )
+      .andExpect(status().isForbidden());
+
+    // Admin hides the ticket
+    mockMvc
+      .perform(
+        patch("/api/tickets/VIS1-1")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new UpdateTicketRequest(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                0
+              )
+            )
+          )
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.isVisibleToMember").value(false))
+      .andExpect(jsonPath("$.data.version").value(1));
+
+    // Member gets 404 on detail and empty board; admin still sees it
+    mockMvc
+      .perform(
+        get("/api/tickets/VIS1-1").header(
+          HttpHeaders.AUTHORIZATION,
+          "Bearer " + memberToken
+        )
+      )
+      .andExpect(status().isNotFound());
+
+    mockMvc
+      .perform(
+        get("/api/projects/VIS1/tickets").header(
+          HttpHeaders.AUTHORIZATION,
+          "Bearer " + memberToken
+        )
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.tickets.TODO").doesNotExist());
+
+    mockMvc
+      .perform(
+        get("/api/tickets/VIS1-1").header(
+          HttpHeaders.AUTHORIZATION,
+          "Bearer " + adminToken
+        )
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.isVisibleToMember").value(false));
+
+    mockMvc
+      .perform(
+        get("/api/projects/VIS1/tickets").header(
+          HttpHeaders.AUTHORIZATION,
+          "Bearer " + adminToken
+        )
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.tickets.TODO.length()").value(1))
+      .andExpect(
+        jsonPath("$.data.tickets.TODO[0].isVisibleToMember").value(false)
+      );
+
+    // Admin restores visibility; member can view again
+    mockMvc
+      .perform(
+        patch("/api/tickets/VIS1-1")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new UpdateTicketRequest(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                1
+              )
+            )
+          )
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.isVisibleToMember").value(true))
+      .andExpect(jsonPath("$.data.version").value(2));
+
+    mockMvc
+      .perform(
+        get("/api/tickets/VIS1-1").header(
+          HttpHeaders.AUTHORIZATION,
+          "Bearer " + memberToken
+        )
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.isVisibleToMember").value(true));
   }
 
   @Test

@@ -160,7 +160,8 @@ class TicketServiceTest {
         "TODO",
         "John Member",
         dueDate,
-        0
+        0,
+        true
       ),
       new ProjectTicketResponse(
         UUID.randomUUID(),
@@ -170,7 +171,8 @@ class TicketServiceTest {
         "DONE",
         null,
         dueDate,
-        2
+        2,
+        true
       )
     );
 
@@ -360,7 +362,7 @@ class TicketServiceTest {
       service.updateTicket(
         "TF-1",
         assigneeUser.getId(),
-        new UpdateTicketRequest("New", null, null, null, null, null, 0)
+        new UpdateTicketRequest("New", null, null, null, null, null, null, 0)
       )
     );
 
@@ -390,6 +392,7 @@ class TicketServiceTest {
         null,
         TicketPriority.critical,
         null,
+        null,
         0
       )
     );
@@ -406,7 +409,16 @@ class TicketServiceTest {
       service.updateTicket(
         "TF-1",
         reporterUser.getId(),
-        new UpdateTicketRequest("Stale Edit", null, null, null, null, null, 0)
+        new UpdateTicketRequest(
+          "Stale Edit",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0
+        )
       )
     );
 
@@ -416,7 +428,16 @@ class TicketServiceTest {
       service.updateTicket(
         "TF-1",
         reporterUser.getId(),
-        new UpdateTicketRequest("Blocked", null, null, null, null, null, 0)
+        new UpdateTicketRequest(
+          "Blocked",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0
+        )
       )
     );
   }
@@ -468,6 +489,7 @@ class TicketServiceTest {
         assigneeUser.getId(),
         null,
         null,
+        null,
         0
       )
     );
@@ -490,6 +512,7 @@ class TicketServiceTest {
         assigneeUser.getId(),
         null,
         null,
+        null,
         1
       )
     );
@@ -503,6 +526,7 @@ class TicketServiceTest {
         null,
         null,
         reporterUser.getId(),
+        null,
         null,
         null,
         2
@@ -519,6 +543,7 @@ class TicketServiceTest {
         null,
         null,
         assigneeUser.getId(),
+        null,
         null,
         null,
         3
@@ -567,5 +592,66 @@ class TicketServiceTest {
     assertTrue(response.hasNext());
     assertTrue(response.hasPrevious());
     assertFalse(response.items().isEmpty());
+  }
+
+  @Test
+  void updateTicket_enforcesRoleRulesForVisibilityToggle() {
+    Ticket ticket = Ticket.builder()
+      .id(UUID.randomUUID())
+      .code("TF-1")
+      .title("Internal Ticket")
+      .description("Details")
+      .priority(TicketPriority.medium)
+      .dueDate(OffsetDateTime.now(ZoneOffset.UTC).plusDays(5))
+      .isVisibleToMember(true)
+      .project(project)
+      .ticketStatus(todoStatus)
+      .reporter(reporterMember)
+      .assignee(assigneeMember)
+      .version(0)
+      .build();
+
+    when(ticketRepository.findByCode("TF-1")).thenReturn(Optional.of(ticket));
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        assigneeUser.getId()
+      )
+    ).thenReturn(Optional.of(assigneeMember));
+
+    assertThrows(ForbiddenException.class, () ->
+      service.updateTicket(
+        "TF-1",
+        assigneeUser.getId(),
+        new UpdateTicketRequest(null, null, null, null, null, null, false, 0)
+      )
+    );
+    verify(ticketRepository, never()).saveAndFlush(any());
+
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        reporterUser.getId()
+      )
+    ).thenReturn(Optional.of(reporterMember));
+    when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(inv -> {
+      Ticket t = inv.getArgument(0);
+      t.setVersion(t.getVersion() + 1);
+      return t;
+    });
+
+    TicketInfoResponse hidden = service.updateTicket(
+      "TF-1",
+      reporterUser.getId(),
+      new UpdateTicketRequest(null, null, null, null, null, null, false, 0)
+    );
+    assertFalse(hidden.isVisibleToMember());
+
+    TicketInfoResponse restored = service.updateTicket(
+      "TF-1",
+      reporterUser.getId(),
+      new UpdateTicketRequest(null, null, null, null, null, null, true, 1)
+    );
+    assertTrue(restored.isVisibleToMember());
   }
 }

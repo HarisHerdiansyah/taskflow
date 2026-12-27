@@ -72,7 +72,8 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
           ELSE NULL
         END,
         t.dueDate,
-        t.version
+        t.version,
+        t.isVisibleToMember
     )
     FROM Ticket t
     JOIN t.ticketStatus ts
@@ -119,7 +120,8 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
         END,
         t.priority,
         t.dueDate,
-        t.version
+        t.version,
+        t.isVisibleToMember
     )
     FROM Ticket t
     JOIN t.ticketStatus ts

@@ -265,6 +265,14 @@ public class TicketService {
     if (request.dueDate() != null) {
       ticket.setDueDate(request.dueDate());
     }
+    if (request.isVisibleToMember() != null) {
+      if (caller.getRole() == ProjectRole.member) {
+        throw new ForbiddenException(
+          "Only project admins and maintainers can change ticket visibility."
+        );
+      }
+      ticket.setVisibleToMember(request.isVisibleToMember());
+    }
 
     Ticket saved = ticketRepository.saveAndFlush(ticket);
     publishAssignmentIfEligible(saved, reassignedTo, caller);
@@ -327,7 +335,8 @@ public class TicketService {
       reporterUser != null ? formatFullName(reporterUser) : null,
       ticket.getPriority(),
       ticket.getDueDate(),
-      ticket.getVersion()
+      ticket.getVersion(),
+      ticket.isVisibleToMember()
     );
   }
 

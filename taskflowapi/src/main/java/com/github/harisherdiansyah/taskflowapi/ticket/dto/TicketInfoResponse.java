@@ -20,5 +20,6 @@ public record TicketInfoResponse(
   String reporter,
   @NotNull TicketPriority priority,
   @NotNull OffsetDateTime dueDate,
-  @NotNull int version
+  @NotNull int version,
+  @NotNull Boolean isVisibleToMember
 ) {}

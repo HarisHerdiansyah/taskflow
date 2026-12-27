@@ -25,6 +25,7 @@ public record UpdateTicketRequest(
   UUID assigneeId,
   TicketPriority priority,
   OffsetDateTime dueDate,
+  Boolean isVisibleToMember,
 
   @NotNull Integer version
 ) {}

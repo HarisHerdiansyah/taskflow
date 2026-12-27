@@ -13,5 +13,6 @@ public record ProjectTicketResponse(
   @NotNull String status,
   String assignee,
   @NotNull OffsetDateTime dueDate,
-  @NotNull Integer version
+  @NotNull Integer version,
+  @NotNull Boolean isVisibleToMember
 ) {}

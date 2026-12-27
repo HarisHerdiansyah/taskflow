@@ -121,7 +121,7 @@ export type TicketInfoResponse = {
     reporter?: string;
     priority: 'low' | 'medium' | 'high' | 'critical';
     dueDate: string;
-    version?: number;
+    version: number;
 };
 
 export type KickMemberRequest = {
@@ -246,6 +246,7 @@ export type UpdateTicketRequest = {
     assigneeId?: string;
     priority?: 'low' | 'medium' | 'high' | 'critical';
     dueDate?: string;
+    version: number;
 };
 
 export type UpdateProjectRequest = {
@@ -324,6 +325,7 @@ export type ProjectTicketResponse = {
     status: string;
     assignee?: string;
     dueDate: string;
+    version: number;
 };
 
 export type ProjectTicketsBoardResponse = {

@@ -171,7 +171,10 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             getOptionKey={(option) => option.id}
             onSelect={(option) => {
               if (option.id === ticket.statusId) return;
-              onUpdate({ statusId: option.id });
+              onUpdate({
+                statusId: option.id,
+                version: ticket.version,
+              });
             }}
             renderItem={(option) => (
               <>
@@ -191,7 +194,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             getOptionKey={(option) => option}
             onSelect={(option) => {
               if (option === ticket.priority) return;
-              onUpdate({ priority: option });
+              onUpdate({ priority: option, version: ticket.version });
             }}
             renderItem={(option) => {
               const {
@@ -215,7 +218,10 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             onSelect={(value) => {
               if (!value) return;
               if (dueDate && isSameDay(value, dueDate)) return;
-              onUpdate({ dueDate: endOfDay(value).toISOString() });
+              onUpdate({
+                dueDate: endOfDay(value).toISOString(),
+                version: ticket.version,
+              });
             }}
           />
 
@@ -226,7 +232,10 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             getOptionKey={(member) => member?.userId ?? "unassigned"}
             onSelect={(member) => {
               if (assigneeId === member?.userId) return;
-              onUpdate({ assigneeId: member?.userId });
+              onUpdate({
+                assigneeId: member?.userId,
+                version: ticket.version,
+              });
             }}
             renderItem={(member) => <MemberBadge member={member} />}
           />

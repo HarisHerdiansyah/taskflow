@@ -57,6 +57,7 @@ interface TicketDetailProps {
   title: string;
   description: string;
   history?: HistoryEntry[];
+  version: number;
 }
 
 export default function TicketDetail({
@@ -65,6 +66,7 @@ export default function TicketDetail({
   title,
   description,
   history = [],
+  version,
 }: TicketDetailProps) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("details");
@@ -127,21 +129,21 @@ export default function TicketDetail({
   }
 
   function onSubmit(values: TicketDetailFormValues) {
-    const body: { title?: string; description?: string } = {};
+    const payload: { title?: string; description?: string } = {};
     if (values.title !== title.trim()) {
-      body.title = values.title;
+      payload.title = values.title;
     }
     if (values.description !== description.trim()) {
-      body.description = values.description;
+      payload.description = values.description;
     }
-    if (Object.keys(body).length === 0) {
+    if (Object.keys(payload).length === 0) {
       setOnEdit(false);
       return;
     }
 
     updateMutate.mutate({
       path: { ticketCode: code },
-      body,
+      body: { ...payload, version },
     });
   }
 

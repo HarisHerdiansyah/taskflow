@@ -50,6 +50,7 @@ export default function TicketPageContent({
         projectCodePrefix={ticket.projectCodePrefix}
         title={ticket.title}
         description={ticket.description}
+        version={ticket.version}
       />
       <TicketSidebar ticket={ticket} />
       {/*<TicketComment comments={[]} />*/}

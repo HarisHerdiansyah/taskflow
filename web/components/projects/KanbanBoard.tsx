@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import {
   DndContext,
   type DragEndEvent,
@@ -12,9 +13,14 @@ import type {
   ProjectTicketResponse,
 } from "@/lib/api/generated";
 import TicketContainer from "./TicketContainer";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import { getProjectTicketsOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import {
+  getProjectTicketsOptions,
+  getProjectTicketsQueryKey,
+  getTicketDetailQueryKey,
+  updateTicketMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 
 interface KanbanBoardProps {
   codePrefix: string;
@@ -27,13 +33,90 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
     }),
   );
 
+  const queryClient = useQueryClient();
+
   const { data } = useQuery({
     ...getProjectTicketsOptions({ path: { codePrefix }, client: apiClient }),
+  });
+
+  const boardKey = getProjectTicketsQueryKey({
+    client: apiClient,
+    path: { codePrefix },
   });
 
   const workflows = data?.data?.workflows ?? ([] as BoardStatusResponse[]);
   const ticketsByStatus =
     data?.data?.tickets ?? ({} as Record<string, ProjectTicketResponse[]>);
+
+  const updateTicketMutate = useMutation({
+    ...updateTicketMutation({ client: apiClient }),
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: boardKey });
+
+      const previousData = queryClient.getQueryData<typeof data>(boardKey);
+      if (!previousData?.data) {
+        return;
+      }
+
+      const actualData = previousData.data;
+      const targetWorkflow = workflows.find(
+        (w) => w.id === variables.body.statusId,
+      );
+      if (!targetWorkflow) return;
+
+      const allTickets = Object.values(actualData.tickets).flat();
+      const ticket = allTickets.find(
+        (t) => t.code === variables.path.ticketCode,
+      );
+      if (!ticket) return;
+
+      const copiedData = {
+        ...actualData,
+        tickets: {
+          ...actualData.tickets,
+          [ticket.status]: actualData.tickets[ticket.status].filter(
+            (t) => t.code !== variables.path.ticketCode,
+          ),
+          [targetWorkflow.status]: actualData.tickets[targetWorkflow.status]
+            ? [...actualData.tickets[targetWorkflow.status]]
+            : [],
+        },
+      };
+
+      copiedData.tickets[targetWorkflow.status].push({
+        ...ticket,
+        status: targetWorkflow.status,
+      });
+
+      queryClient.setQueryData(boardKey, {
+        ...previousData,
+        data: copiedData,
+      });
+
+      return { previousData };
+    },
+    onSuccess: async (res, variable) => {
+      const detailKey = getTicketDetailQueryKey({
+        client: apiClient,
+        path: { ticketCode: variable.path.ticketCode },
+      });
+      if (res?.data) {
+        queryClient.setQueryData(detailKey, res);
+      } else {
+        await queryClient.invalidateQueries({ queryKey: detailKey });
+      }
+      await queryClient.invalidateQueries({
+        queryKey: boardKey,
+      });
+      toast.success(res.message ?? "Status updated.");
+    },
+    onError: (error, _, context) => {
+      if (context?.previousData) {
+        queryClient.setQueryData(boardKey, context.previousData);
+      }
+      toast.error(error.message ?? "Something went wrong. Try again later.");
+    },
+  });
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -46,10 +129,10 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
       return;
     }
 
-    // TODO(api): call PATCH /api/tickets/{ticketCode} (updateTicketMutation)
-    // with { path: { ticketCode: ticket.code }, body: { statusId: targetWorkflow.id } }
-    // and invalidate/update getProjectTicketsQueryKey({ client: apiClient, path: { codePrefix } })
-    void codePrefix;
+    updateTicketMutate.mutate({
+      path: { ticketCode: ticket.code },
+      body: { statusId: targetWorkflow.id, version: ticket.version },
+    });
   };
 
   return (

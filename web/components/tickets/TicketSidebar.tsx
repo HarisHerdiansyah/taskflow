@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { apiClient } from "@/lib/api/client";
+import { getApiErrorMessage, isApiConflictError } from "@/lib/api/errors";
 import type {
   TicketInfoResponse,
   UpdateTicketRequest,
@@ -20,7 +20,6 @@ import {
   DEFAULT_STATUS_COLOR,
   PRIORITY_META,
   PRIORITY_OPTIONS,
-  type TicketPriority,
 } from "@/lib/ticket-priority";
 import { cn } from "@/lib/utils";
 import {
@@ -42,6 +41,7 @@ interface StatusOption {
 
 interface TicketSidebarProps {
   ticket: TicketInfoResponse;
+  readOnly?: boolean;
 }
 
 function parseOptionalDate(raw?: string): Date | undefined {
@@ -50,7 +50,10 @@ function parseOptionalDate(raw?: string): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
-export default function TicketSidebar({ ticket }: TicketSidebarProps) {
+export default function TicketSidebar({
+  ticket,
+  readOnly = false,
+}: TicketSidebarProps) {
   const codePrefix = ticket.projectCodePrefix;
 
   const { data: statusesRes } = useQuery({
@@ -69,22 +72,8 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const [statusId, setStatusId] = useState(ticket.statusId);
-  const [assigneeId, setAssigneeId] = useState<string | null>(
-    ticket.assigneeId ?? null,
-  );
-  const [priority, setPriority] = useState<TicketPriority>(ticket.priority);
-  const [dueDate, setDueDate] = useState<Date | undefined>(() =>
-    parseOptionalDate(ticket.dueDate),
-  );
-  const [onLoading, setOnLoading] = useState<boolean>(false);
-
-  useEffect(() => {
-    setStatusId(ticket.statusId);
-    setAssigneeId(ticket.assigneeId ?? null);
-    setPriority(ticket.priority);
-    setDueDate(parseOptionalDate(ticket.dueDate));
-  }, [ticket]);
+  const assigneeId = ticket.assigneeId ?? null;
+  const dueDate = parseOptionalDate(ticket.dueDate);
 
   const statusOptions: StatusOption[] = statusesRes?.data?.map((s) => ({
     id: s.id,
@@ -99,7 +88,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
   ];
 
   const selectedStatus: StatusOption = statusOptions.find(
-    (s) => s.id === statusId,
+    (s) => s.id === ticket.statusId,
   ) ?? {
     id: ticket.statusId,
     name: ticket.status,
@@ -142,26 +131,42 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
           path: { codePrefix },
         }),
       });
-      setOnLoading(false);
       toast.success(res.message ?? "Ticket updated.");
     },
-    onError: (error) => {
-      setOnLoading(false);
-      toast.error(error.message ?? "Something went wrong. Try again later.");
+    onError: async (error) => {
+      toast.error(getApiErrorMessage(error, "Failed to update ticket."));
+      if (isApiConflictError(error)) {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: getTicketDetailQueryKey({
+              client: apiClient,
+              path: { ticketCode: ticket.code },
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: getProjectTicketsQueryKey({
+              client: apiClient,
+              path: { codePrefix },
+            }),
+          }),
+        ]);
+      }
     },
   });
 
+  const controlsDisabled = readOnly || updateTicketMutate.isPending;
+
   function onUpdate(body: UpdateTicketRequest) {
+    if (readOnly || updateTicketMutate.isPending) return;
     updateTicketMutate.mutate({
       path: { ticketCode: ticket.code },
       body,
     });
-    setOnLoading(true);
   }
 
   return (
     <Card className="self-start sticky top-6 overflow-hidden">
-      <LoadingOverlay show={onLoading} />
+      <LoadingOverlay show={updateTicketMutate.isPending} />
       <CardContent>
         <div className="space-y-2">
           <SidebarDropdownField
@@ -169,6 +174,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             value={selectedStatus}
             options={statusOptions}
             getOptionKey={(option) => option.id}
+            disabled={controlsDisabled}
             onSelect={(option) => {
               if (option.id === ticket.statusId) return;
               onUpdate({
@@ -189,9 +195,10 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
 
           <SidebarDropdownField
             label="Priority"
-            value={priority}
+            value={ticket.priority}
             options={PRIORITY_OPTIONS}
             getOptionKey={(option) => option}
+            disabled={controlsDisabled}
             onSelect={(option) => {
               if (option === ticket.priority) return;
               onUpdate({ priority: option, version: ticket.version });
@@ -215,6 +222,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             label="Due Date"
             value={dueDate}
             placeholder="Set due date"
+            disabled={controlsDisabled}
             onSelect={(value) => {
               if (!value) return;
               if (dueDate && isSameDay(value, dueDate)) return;
@@ -230,6 +238,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             value={selectedAssignee}
             options={memberOptions}
             getOptionKey={(member) => member?.userId ?? "unassigned"}
+            disabled={controlsDisabled}
             onSelect={(member) => {
               if (assigneeId === member?.userId) return;
               onUpdate({

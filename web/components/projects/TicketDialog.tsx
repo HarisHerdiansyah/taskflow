@@ -5,11 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { endOfDay, format } from "date-fns";
 import {
   CalendarIcon,
-  ChevronDown,
-  ChevronsUp,
-  ChevronUp,
   Loader2,
-  Minus,
   Plus,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -48,15 +44,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createTicketMutation,
+  getProjectListQueryKey,
   getProjectMembersOptions,
+  getProjectTicketsQueryKey,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
+import { handleApiFormError } from "@/lib/api/errors";
+import { PRIORITY_META, PRIORITY_OPTIONS } from "@/lib/ticket-priority";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-
-const TICKET_PRIORITIES = ["critical", "high", "medium", "low"] as const;
+import { projectInfoQueryOptions } from "./queries";
 
 const ticketFormSchema = z.object({
   title: z
@@ -66,7 +66,7 @@ const ticketFormSchema = z.object({
     .max(255, { message: "Title must not exceed 255 characters" }),
   description: z.string().trim().min(1, { message: "Description is required" }),
   assigneeId: z.string().min(1, { message: "Please select an assignee" }),
-  priority: z.enum(TICKET_PRIORITIES, {
+  priority: z.enum(PRIORITY_OPTIONS, {
     required_error: "Please select a priority level",
   }),
   dueDate: z.date({ required_error: "Please select a due date" }),
@@ -80,8 +80,13 @@ interface TicketDialogProps {
 
 export default function TicketDialog({ codePrefix }: TicketDialogProps) {
   const [open, setOpen] = useState(false);
+  const [dueDateOpen, setDueDateOpen] = useState(false);
+  const queryClient = useQueryClient();
 
-  // const queryClient = useQueryClient();
+  const { data: projectInfoRes } = useQuery(
+    projectInfoQueryOptions(codePrefix),
+  );
+  const isArchived = projectInfoRes?.data?.status === "archived";
 
   const { data: membersRes } = useQuery({
     ...getProjectMembersOptions({
@@ -103,22 +108,48 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
     },
   });
 
-  const isSubmitting = form.formState.isSubmitting;
-
   const createTicketMutate = useMutation({
     ...createTicketMutation({ client: apiClient }),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getProjectTicketsQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getProjectListQueryKey({ client: apiClient }),
+        }),
+      ]);
       setOpen(false);
+      setDueDateOpen(false);
       toast.success(data.message ?? "Ticket created.");
       form.reset();
-      // query invalidate nanti di sini
     },
     onError: (error) => {
-      toast.error(error.message ?? "Failed to create ticket. Try again later.");
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to create ticket. Try again later.",
+      );
     },
   });
 
+  const isSubmitting = createTicketMutate.isPending;
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (isSubmitting) return;
+    if (!nextOpen) {
+      form.reset();
+      setDueDateOpen(false);
+    }
+    setOpen(nextOpen);
+  }
+
   function onSubmit(values: TicketFormValues) {
+    if (isArchived || isSubmitting) return;
     createTicketMutate.mutate({
       path: { codePrefix },
       body: {
@@ -132,9 +163,12 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button>
+        <Button
+          disabled={isArchived}
+          title={isArchived ? "Archived projects are read-only" : undefined}
+        >
           <Plus />
           Create Issue
         </Button>
@@ -246,22 +280,21 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="critical">
-                          <ChevronsUp className="h-4 w-4 text-red-500" />
-                          Critical
-                        </SelectItem>
-                        <SelectItem value="high">
-                          <ChevronUp className="h-4 w-4 text-orange-500" />
-                          High
-                        </SelectItem>
-                        <SelectItem value="medium">
-                          <Minus className="h-4 w-4 text-yellow-500" />
-                          Medium
-                        </SelectItem>
-                        <SelectItem value="low">
-                          <ChevronDown className="h-4 w-4 text-blue-500" />
-                          Low
-                        </SelectItem>
+                        {PRIORITY_OPTIONS.map((option) => {
+                          const {
+                            label,
+                            icon: PriorityIcon,
+                            colorClass,
+                          } = PRIORITY_META[option];
+                          return (
+                            <SelectItem key={option} value={option}>
+                              <PriorityIcon
+                                className={cn("h-4 w-4", colorClass)}
+                              />
+                              {label}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -278,7 +311,7 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
                 <FormItem className="grid grid-cols-4 items-center gap-4">
                   <FormLabel className="text-right">Due Date</FormLabel>
                   <div className="col-span-3">
-                    <Popover>
+                    <Popover open={dueDateOpen} onOpenChange={setDueDateOpen}>
                       <PopoverTrigger asChild>
                         <FormControl>
                           <Button
@@ -299,7 +332,10 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
                         <Calendar
                           mode="single"
                           selected={field.value}
-                          onSelect={field.onChange}
+                          onSelect={(date) => {
+                            field.onChange(date);
+                            setDueDateOpen(false);
+                          }}
                           initialFocus
                           disabled={{ before: new Date() }}
                         />
@@ -315,7 +351,8 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setOpen(false)}
+                disabled={isSubmitting}
+                onClick={() => handleOpenChange(false)}
               >
                 Cancel
               </Button>

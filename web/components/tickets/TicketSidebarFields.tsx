@@ -43,6 +43,7 @@ interface SidebarDropdownFieldProps<T> {
   getOptionKey: (option: T) => string;
   renderItem: (item: T) => ReactNode;
   onSelect: (option: T) => void;
+  disabled?: boolean;
 }
 
 /** Renders an inline dropdown selector row matching the ticket sidebar pattern. */
@@ -53,6 +54,7 @@ export function SidebarDropdownField<T>({
   getOptionKey,
   renderItem,
   onSelect,
+  disabled = false,
 }: SidebarDropdownFieldProps<T>) {
   return (
     <SidebarField label={label}>
@@ -62,10 +64,11 @@ export function SidebarDropdownField<T>({
             type="button"
             variant="ghost"
             size="sm"
+            disabled={disabled}
             className="flex items-center gap-2 h-auto p-1"
           >
             {renderItem(value)}
-            <ChevronDown className="h-3 w-3 opacity-50" />
+            {!disabled && <ChevronDown className="h-3 w-3 opacity-50" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -113,6 +116,7 @@ interface SidebarDatePickerFieldProps {
   value?: Date;
   placeholder?: string;
   onSelect: (date: Date | undefined) => void;
+  disabled?: boolean;
 }
 
 /** Renders an inline popover calendar picker row matching the ticket sidebar pattern. */
@@ -121,24 +125,31 @@ export function SidebarDatePickerField({
   value,
   placeholder = "Set date",
   onSelect,
+  disabled = false,
 }: SidebarDatePickerFieldProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <SidebarField label={label}>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!disabled) setOpen(nextOpen);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="sm"
+            disabled={disabled}
             className="flex items-center gap-2 h-auto p-1 font-normal"
           >
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
             <span className={cn("text-sm", !value && "text-muted-foreground")}>
               {value ? value.toLocaleDateString() : placeholder}
             </span>
-            <ChevronDown className="h-3 w-3 opacity-50" />
+            {!disabled && <ChevronDown className="h-3 w-3 opacity-50" />}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="end">

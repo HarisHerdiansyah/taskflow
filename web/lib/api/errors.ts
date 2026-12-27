@@ -18,6 +18,14 @@ export function getApiErrorMessage(
 }
 
 /**
+ * Returns true when an API error payload represents HTTP 409 Conflict.
+ */
+export function isApiConflictError(error: unknown): boolean {
+  const apiError = error as Partial<ApiResponseVoid> | undefined;
+  return apiError?.status === 409;
+}
+
+/**
  * Maps backend field validation errors onto React Hook Form fields and displays
  * the response error message in a toast notification.
  */

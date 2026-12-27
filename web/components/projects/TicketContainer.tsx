@@ -11,15 +11,20 @@ import TicketCard from "./TicketCard";
 interface TicketContainerProps {
   workflow: BoardStatusResponse;
   tickets: ProjectTicketResponse[];
+  disabled?: boolean;
+  pendingTicketCode?: string;
 }
 
 export default function TicketContainer({
   workflow,
   tickets,
+  disabled = false,
+  pendingTicketCode,
 }: TicketContainerProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: workflow.id,
     data: { workflow },
+    disabled,
   });
 
   return (
@@ -38,7 +43,11 @@ export default function TicketContainer({
         <span className="text-white text-sm">{tickets.length}</span>
       </div>
       {tickets.map((ticket) => (
-        <TicketCard key={ticket.id} ticket={ticket} />
+        <TicketCard
+          key={ticket.id}
+          ticket={ticket}
+          disabled={disabled || pendingTicketCode === ticket.code}
+        />
       ))}
     </div>
   );

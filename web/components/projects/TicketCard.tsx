@@ -16,19 +16,20 @@ import { cn } from "@/lib/utils";
 
 interface TicketCardProps {
   ticket: ProjectTicketResponse;
+  disabled?: boolean;
+  isOverlay?: boolean;
 }
 
-export default function TicketCard({ ticket }: TicketCardProps) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({
+export default function TicketCard({
+  ticket,
+  disabled = false,
+  isOverlay = false,
+}: TicketCardProps) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: ticket.code,
     data: { ticket },
+    disabled: Boolean(disabled || isOverlay),
   });
-
-  const style = transform
-    ? {
-        transform: `translate(${transform.x}px, ${transform.y}px)`,
-      }
-    : undefined;
 
   const {
     label: priorityLabel,
@@ -44,11 +45,16 @@ export default function TicketCard({ ticket }: TicketCardProps) {
 
   return (
     <div
-      className="w-full h-[150px] bg-white p-3 rounded-md flex flex-col justify-between cursor-grab"
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
+      className={cn(
+        "w-full h-[150px] bg-white p-3 rounded-md flex flex-col justify-between",
+        isOverlay && "shadow-lg cursor-grabbing ring-1 ring-black/5",
+        !isOverlay && !disabled && "cursor-grab",
+        !isOverlay && isDragging && "opacity-30",
+        !isOverlay && disabled && "cursor-default",
+      )}
+      ref={isOverlay ? undefined : setNodeRef}
+      {...(isOverlay ? {} : listeners)}
+      {...(isOverlay ? {} : attributes)}
     >
       <Link href={`/tickets/${ticket.code}`}>
         <h3 className="line-clamp-2 hover:underline cursor-pointer">

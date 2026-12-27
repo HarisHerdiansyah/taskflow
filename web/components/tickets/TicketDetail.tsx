@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api/client";
-import { handleApiFormError } from "@/lib/api/errors";
+import { handleApiFormError, isApiConflictError } from "@/lib/api/errors";
 import {
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
@@ -58,6 +58,7 @@ interface TicketDetailProps {
   description: string;
   history?: HistoryEntry[];
   version: number;
+  readOnly?: boolean;
 }
 
 export default function TicketDetail({
@@ -67,6 +68,7 @@ export default function TicketDetail({
   description,
   history = [],
   version,
+  readOnly = false,
 }: TicketDetailProps) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("details");
@@ -107,17 +109,35 @@ export default function TicketDetail({
       toast.success(res?.message ?? "Ticket updated.");
       setOnEdit(false);
     },
-    onError: (error) => {
+    onError: async (error) => {
       handleApiFormError(
         error,
         form.getValues(),
         form.setError,
         "Failed to update ticket.",
       );
+      if (isApiConflictError(error)) {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: getTicketDetailQueryKey({
+              client: apiClient,
+              path: { ticketCode: code },
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: getProjectTicketsQueryKey({
+              client: apiClient,
+              path: { codePrefix: projectCodePrefix },
+            }),
+          }),
+        ]);
+        setOnEdit(false);
+      }
     },
   });
 
   function handleStartEdit() {
+    if (readOnly) return;
     form.reset({ title, description });
     setActiveTab("details");
     setOnEdit(true);
@@ -129,6 +149,7 @@ export default function TicketDetail({
   }
 
   function onSubmit(values: TicketDetailFormValues) {
+    if (readOnly) return;
     const payload: { title?: string; description?: string } = {};
     if (values.title !== title.trim()) {
       payload.title = values.title;
@@ -157,7 +178,7 @@ export default function TicketDetail({
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
 
-            {activeTab === "details" && (
+            {activeTab === "details" && !readOnly && (
               <div className="flex items-center gap-2">
                 {onEdit ? (
                   <>

@@ -1,17 +1,35 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   DndContext,
+  DragOverlay,
   type DragEndEvent,
+  type DragStartEvent,
   PointerSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import {
+  Archive,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  Loader2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import type {
   BoardStatusResponse,
   ProjectTicketResponse,
 } from "@/lib/api/generated";
+import { getApiErrorMessage, isApiConflictError } from "@/lib/api/errors";
+import {
+  sortTicketsByPriority,
+  type PrioritySortDirection,
+} from "@/lib/ticket-priority";
+import { projectInfoQueryOptions } from "./queries";
+import TicketCard from "./TicketCard";
 import TicketContainer from "./TicketContainer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
@@ -34,8 +52,17 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
   );
 
   const queryClient = useQueryClient();
+  const [prioritySort, setPrioritySort] =
+    useState<PrioritySortDirection>("desc");
+  const [activeTicket, setActiveTicket] =
+    useState<ProjectTicketResponse | null>(null);
 
-  const { data } = useQuery({
+  const { data: projectInfoRes } = useQuery(
+    projectInfoQueryOptions(codePrefix),
+  );
+  const isArchived = projectInfoRes?.data?.status === "archived";
+
+  const { data, isPending, isError, error } = useQuery({
     ...getProjectTicketsOptions({ path: { codePrefix }, client: apiClient }),
   });
 
@@ -74,7 +101,7 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
         ...actualData,
         tickets: {
           ...actualData.tickets,
-          [ticket.status]: actualData.tickets[ticket.status].filter(
+          [ticket.status]: (actualData.tickets[ticket.status] ?? []).filter(
             (t) => t.code !== variables.path.ticketCode,
           ),
           [targetWorkflow.status]: actualData.tickets[targetWorkflow.status]
@@ -101,7 +128,37 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
         path: { ticketCode: variable.path.ticketCode },
       });
       if (res?.data) {
+        const updatedTicket = res.data;
         queryClient.setQueryData(detailKey, res);
+        queryClient.setQueryData<typeof data>(boardKey, (current) => {
+          if (!current?.data) return current;
+          const nextTickets: Record<string, ProjectTicketResponse[]> = {};
+          let found: ProjectTicketResponse | undefined;
+          for (const [statusName, list] of Object.entries(
+            current.data.tickets,
+          )) {
+            nextTickets[statusName] = list.filter((t) => {
+              if (t.code === variable.path.ticketCode) {
+                found = {
+                  ...t,
+                  status: updatedTicket.status,
+                  version: updatedTicket.version,
+                };
+                return false;
+              }
+              return true;
+            });
+          }
+          if (!found) return current;
+          nextTickets[updatedTicket.status] = [
+            ...(nextTickets[updatedTicket.status] ?? []),
+            found,
+          ];
+          return {
+            ...current,
+            data: { ...current.data, tickets: nextTickets },
+          };
+        });
       } else {
         await queryClient.invalidateQueries({ queryKey: detailKey });
       }
@@ -110,22 +167,50 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
       });
       toast.success(res.message ?? "Status updated.");
     },
-    onError: (error, _, context) => {
+    onError: async (error, _, context) => {
       if (context?.previousData) {
         queryClient.setQueryData(boardKey, context.previousData);
       }
-      toast.error(error.message ?? "Something went wrong. Try again later.");
+      toast.error(
+        getApiErrorMessage(error, "Failed to update ticket status."),
+      );
+      if (isApiConflictError(error)) {
+        await queryClient.invalidateQueries({ queryKey: boardKey });
+      }
     },
   });
 
+  const pendingTicketCode = updateTicketMutate.isPending
+    ? updateTicketMutate.variables?.path.ticketCode
+    : undefined;
+
+  const handleDragStart = (event: DragStartEvent) => {
+    if (isArchived) return;
+    const ticket = event.active.data.current?.ticket as
+      | ProjectTicketResponse
+      | undefined;
+    setActiveTicket(ticket ?? null);
+  };
+
+  const handleDragCancel = () => {
+    setActiveTicket(null);
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
+    setActiveTicket(null);
     const { active, over } = event;
-    if (!over) return;
+    if (isArchived || !over) return;
 
     const ticket = active.data.current?.ticket as
-      ProjectTicketResponse | undefined;
+      | ProjectTicketResponse
+      | undefined;
     const targetWorkflow = workflows.find((w) => w.id === String(over.id));
-    if (!ticket || !targetWorkflow || ticket.status === targetWorkflow.status) {
+    if (
+      !ticket ||
+      !targetWorkflow ||
+      ticket.status === targetWorkflow.status ||
+      pendingTicketCode === ticket.code
+    ) {
       return;
     }
 
@@ -135,19 +220,86 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
     });
   };
 
-  return (
-    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-      <div className="overflow-x-auto px-4 md:px-6 lg:px-12 py-6 mb-20">
-        <div className="flex w-max min-w-full gap-6">
-          {workflows.map((workflow) => (
-            <TicketContainer
-              key={workflow.id}
-              workflow={workflow}
-              tickets={ticketsByStatus[workflow.status] ?? []}
-            />
-          ))}
-        </div>
+  if (isPending) {
+    return (
+      <div className="px-4 md:px-6 lg:px-12 py-12 flex justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
-    </DndContext>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="px-4 md:px-6 lg:px-12 py-6">
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-destructive">
+            {getApiErrorMessage(error, "Failed to load project board.")}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="px-4 md:px-6 lg:px-12 flex flex-wrap items-center justify-between gap-3">
+        {isArchived && (
+          <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+            <Archive className="h-4 w-4 shrink-0" />
+            <span>
+              This project is archived and currently in read-only mode.
+            </span>
+          </div>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          onClick={() =>
+            setPrioritySort((prev) => (prev === "desc" ? "asc" : "desc"))
+          }
+        >
+          {prioritySort === "desc" ? (
+            <>
+              <ArrowDownWideNarrow className="h-4 w-4" />
+              Priority: Critical → Low
+            </>
+          ) : (
+            <>
+              <ArrowUpNarrowWide className="h-4 w-4" />
+              Priority: Low → Critical
+            </>
+          )}
+        </Button>
+      </div>
+
+      <DndContext
+        sensors={sensors}
+        onDragStart={handleDragStart}
+        onDragCancel={handleDragCancel}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="overflow-x-auto px-4 md:px-6 lg:px-12 py-6 mb-20">
+          <div className="flex w-max min-w-full gap-6">
+            {workflows.map((workflow) => (
+              <TicketContainer
+                key={workflow.id}
+                workflow={workflow}
+                tickets={sortTicketsByPriority(
+                  ticketsByStatus[workflow.status] ?? [],
+                  prioritySort,
+                )}
+                disabled={isArchived}
+                pendingTicketCode={pendingTicketCode}
+              />
+            ))}
+          </div>
+        </div>
+        <DragOverlay>
+          {activeTicket ? <TicketCard ticket={activeTicket} isOverlay /> : null}
+        </DragOverlay>
+      </DndContext>
+    </>
   );
 }

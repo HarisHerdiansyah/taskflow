@@ -9,12 +9,32 @@ import type { TicketInfoResponse } from "./api/generated";
 
 export type TicketPriority = TicketInfoResponse["priority"];
 
-export const PRIORITY_OPTIONS: readonly TicketPriority[] = [
+export const PRIORITY_OPTIONS = [
   "critical",
   "high",
   "medium",
   "low",
-];
+] as const satisfies readonly TicketPriority[];
+
+export type PrioritySortDirection = "desc" | "asc";
+
+export const PRIORITY_WEIGHT: Record<TicketPriority, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+};
+
+/** Sorts tickets by priority (`desc` = critical → low, `asc` = low → critical) without mutating input. */
+export function sortTicketsByPriority<T extends { priority: TicketPriority }>(
+  tickets: readonly T[],
+  direction: PrioritySortDirection,
+): T[] {
+  return [...tickets].sort((a, b) => {
+    const diff = PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority];
+    return direction === "desc" ? -diff : diff;
+  });
+}
 
 export const PRIORITY_META: Record<
   TicketPriority,

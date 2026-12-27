@@ -443,6 +443,265 @@ class TicketIntegrationTest {
       .andExpect(status().isOk());
   }
 
+  @Test
+  void getMyActiveTickets_filtersDoneHiddenArchivedAndSortsByPriorityDescWithPagination()
+    throws Exception {
+    User admin = authRepo.saveAndFlush(
+      User.builder()
+        .username("myt_admin")
+        .email("myt_admin@example.com")
+        .firstName("My")
+        .lastName("Admin")
+        .password("hashed-password")
+        .build()
+    );
+    User member = authRepo.saveAndFlush(
+      User.builder()
+        .username("myt_member")
+        .email("myt_member@example.com")
+        .firstName("My")
+        .lastName("Member")
+        .password("hashed-password")
+        .build()
+    );
+
+    String adminToken = tokenFor(admin);
+    String memberToken = tokenFor(member);
+
+    mockMvc
+      .perform(
+        post("/api/projects")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new NewProjectRequest("Active Project", "MYT1", "Active flow")
+            )
+          )
+      )
+      .andExpect(status().isCreated());
+
+    mockMvc
+      .perform(
+        post("/api/projects")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new NewProjectRequest("Archived Project", "MYT2", "Archived flow")
+            )
+          )
+      )
+      .andExpect(status().isCreated());
+
+    Project activeProject = projectRepo.findByCodePrefix("MYT1").orElseThrow();
+    Project archivedProject = projectRepo
+      .findByCodePrefix("MYT2")
+      .orElseThrow();
+
+    ProjectMember activeAdmin = projectMemberRepo
+      .findByProjectIdAndUserId(activeProject.getId(), admin.getId())
+      .orElseThrow();
+    ProjectMember activeMember = projectMemberRepo.saveAndFlush(
+      ProjectMember.builder()
+        .project(activeProject)
+        .user(member)
+        .role(ProjectRole.member)
+        .build()
+    );
+    ProjectMember archivedAdmin = projectMemberRepo
+      .findByProjectIdAndUserId(archivedProject.getId(), admin.getId())
+      .orElseThrow();
+    ProjectMember archivedMember = projectMemberRepo.saveAndFlush(
+      ProjectMember.builder()
+        .project(archivedProject)
+        .user(member)
+        .role(ProjectRole.member)
+        .build()
+    );
+
+    List<TicketStatus> activeStatuses =
+      ticketStatusRepo.findAllByProjectIdOrderBySortOrderAsc(
+        activeProject.getId()
+      );
+    TicketStatus todoStatus = activeStatuses.get(0);
+    TicketStatus inProgressStatus = activeStatuses.get(1);
+    TicketStatus doneStatus = activeStatuses.get(2);
+
+    TicketStatus archivedTodoStatus = ticketStatusRepo
+      .findAllByProjectIdOrderBySortOrderAsc(archivedProject.getId())
+      .get(0);
+
+    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC)
+      .plusDays(5)
+      .withNano(0);
+
+    // 4 visible non-done tickets assigned to member with unsorted priorities
+    ticketRepo.saveAllAndFlush(
+      List.of(
+        Ticket.builder()
+          .code("MYT1-1")
+          .title("Low Task")
+          .description("desc")
+          .priority(TicketPriority.low)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(activeProject)
+          .ticketStatus(todoStatus)
+          .reporter(activeAdmin)
+          .assignee(activeMember)
+          .build(),
+        Ticket.builder()
+          .code("MYT1-2")
+          .title("Critical Task")
+          .description("desc")
+          .priority(TicketPriority.critical)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(activeProject)
+          .ticketStatus(inProgressStatus)
+          .reporter(activeAdmin)
+          .assignee(activeMember)
+          .build(),
+        Ticket.builder()
+          .code("MYT1-3")
+          .title("Medium Task")
+          .description("desc")
+          .priority(TicketPriority.medium)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(activeProject)
+          .ticketStatus(todoStatus)
+          .reporter(activeAdmin)
+          .assignee(activeMember)
+          .build(),
+        Ticket.builder()
+          .code("MYT1-4")
+          .title("High Task")
+          .description("desc")
+          .priority(TicketPriority.high)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(activeProject)
+          .ticketStatus(todoStatus)
+          .reporter(activeAdmin)
+          .assignee(activeMember)
+          .build(),
+        // Excluded: done ticket
+        Ticket.builder()
+          .code("MYT1-5")
+          .title("Done Critical")
+          .description("desc")
+          .priority(TicketPriority.critical)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(activeProject)
+          .ticketStatus(doneStatus)
+          .reporter(activeAdmin)
+          .assignee(activeMember)
+          .build(),
+        // Excluded for member: hidden ticket
+        Ticket.builder()
+          .code("MYT1-6")
+          .title("Hidden Critical")
+          .description("desc")
+          .priority(TicketPriority.critical)
+          .dueDate(dueDate)
+          .isVisibleToMember(false)
+          .project(activeProject)
+          .ticketStatus(todoStatus)
+          .reporter(activeAdmin)
+          .assignee(activeMember)
+          .build(),
+        // Excluded: assigned to admin, not member
+        Ticket.builder()
+          .code("MYT1-7")
+          .title("Admin Task")
+          .description("desc")
+          .priority(TicketPriority.critical)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(activeProject)
+          .ticketStatus(todoStatus)
+          .reporter(activeAdmin)
+          .assignee(activeAdmin)
+          .build(),
+        // Excluded: archived project
+        Ticket.builder()
+          .code("MYT2-1")
+          .title("Archived Critical")
+          .description("desc")
+          .priority(TicketPriority.critical)
+          .dueDate(dueDate)
+          .isVisibleToMember(true)
+          .project(archivedProject)
+          .ticketStatus(archivedTodoStatus)
+          .reporter(archivedAdmin)
+          .assignee(archivedMember)
+          .build()
+      )
+    );
+
+    mockMvc
+      .perform(
+        delete("/api/projects/MYT2").header(
+          HttpHeaders.AUTHORIZATION,
+          "Bearer " + adminToken
+        )
+      )
+      .andExpect(status().isOk());
+
+    // Page 0: critical, high
+    mockMvc
+      .perform(
+        get("/api/tickets/me")
+          .param("page", "0")
+          .param("size", "2")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.page").value(0))
+      .andExpect(jsonPath("$.data.size").value(2))
+      .andExpect(jsonPath("$.data.totalItems").value(4))
+      .andExpect(jsonPath("$.data.totalPages").value(2))
+      .andExpect(jsonPath("$.data.hasNext").value(true))
+      .andExpect(jsonPath("$.data.hasPrevious").value(false))
+      .andExpect(jsonPath("$.data.items.length()").value(2))
+      .andExpect(jsonPath("$.data.items[0].code").value("MYT1-2"))
+      .andExpect(jsonPath("$.data.items[0].priority").value("critical"))
+      .andExpect(jsonPath("$.data.items[0].status").value("IN PROGRESS"))
+      .andExpect(jsonPath("$.data.items[1].code").value("MYT1-4"))
+      .andExpect(jsonPath("$.data.items[1].priority").value("high"));
+
+    // Page 1: medium, low
+    mockMvc
+      .perform(
+        get("/api/tickets/me")
+          .param("page", "1")
+          .param("size", "2")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+      )
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.data.page").value(1))
+      .andExpect(jsonPath("$.data.hasNext").value(false))
+      .andExpect(jsonPath("$.data.hasPrevious").value(true))
+      .andExpect(jsonPath("$.data.items.length()").value(2))
+      .andExpect(jsonPath("$.data.items[0].code").value("MYT1-3"))
+      .andExpect(jsonPath("$.data.items[0].priority").value("medium"))
+      .andExpect(jsonPath("$.data.items[1].code").value("MYT1-1"))
+      .andExpect(jsonPath("$.data.items[1].priority").value("low"));
+
+    // Invalid page param returns 400
+    mockMvc
+      .perform(
+        get("/api/tickets/me")
+          .param("page", "-1")
+          .param("size", "10")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+      )
+      .andExpect(status().isBadRequest());
+  }
+
   private String tokenFor(User user) {
     return jwtUtil.generateAccessToken(
       UserPrincipal.builder()

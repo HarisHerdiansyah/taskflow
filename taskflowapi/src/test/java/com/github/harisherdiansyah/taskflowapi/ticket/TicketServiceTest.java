@@ -1,12 +1,16 @@
 package com.github.harisherdiansyah.taskflowapi.ticket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.github.harisherdiansyah.taskflowapi.common.exception.ConflictException;
@@ -20,6 +24,8 @@ import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketsPageResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketsBoardResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
@@ -35,8 +41,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class TicketServiceTest {
@@ -52,6 +63,9 @@ class TicketServiceTest {
 
   @Mock
   private TicketStatusRepository ticketStatusRepository;
+
+  @Mock
+  private ApplicationEventPublisher eventPublisher;
 
   private TicketService service;
   private UUID projectId;
@@ -69,7 +83,8 @@ class TicketServiceTest {
       projectMemberRepository,
       projectRepository,
       ticketRepository,
-      ticketStatusRepository
+      ticketStatusRepository,
+      eventPublisher
     );
 
     projectId = UUID.randomUUID();
@@ -234,6 +249,53 @@ class TicketServiceTest {
     assertEquals("Jane Admin", response.reporter());
     assertEquals(TicketPriority.high, response.priority());
     assertEquals(dueDate, response.dueDate());
+
+    ArgumentCaptor<TicketAssignedEvent> eventCaptor = ArgumentCaptor.forClass(
+      TicketAssignedEvent.class
+    );
+    verify(eventPublisher).publishEvent(eventCaptor.capture());
+    TicketAssignedEvent event = eventCaptor.getValue();
+    assertEquals("TF-1", event.ticketCode());
+    assertEquals("Build Ticket API", event.ticketTitle());
+    assertEquals("Taskflow", event.projectName());
+    assertEquals("john@example.com", event.assigneeEmail());
+    assertEquals("John Member", event.assigneeName());
+    assertEquals("Jane Admin", event.assignedByName());
+  }
+
+  @Test
+  void createTicket_skipsAssignmentEventOnSelfAssign() {
+    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC).plusDays(3);
+    CreateTicketRequest request = new CreateTicketRequest(
+      "Self-assigned task",
+      "Details",
+      reporterUser.getId(),
+      TicketPriority.medium,
+      dueDate
+    );
+
+    when(projectRepository.findByCodePrefix("TF")).thenReturn(
+      Optional.of(project)
+    );
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        reporterUser.getId()
+      )
+    ).thenReturn(Optional.of(reporterMember));
+    when(
+      ticketStatusRepository.findFirstByProjectIdOrderBySortOrderAsc(projectId)
+    ).thenReturn(Optional.of(todoStatus));
+    when(ticketRepository.incrementAndGetTicketCounter("TF")).thenReturn(2);
+    when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(inv -> {
+      Ticket saved = inv.getArgument(0);
+      saved.setId(UUID.randomUUID());
+      return saved;
+    });
+
+    service.createTicket("TF", reporterUser.getId(), request);
+
+    verify(eventPublisher, never()).publishEvent(any());
   }
 
   @Test
@@ -357,5 +419,153 @@ class TicketServiceTest {
         new UpdateTicketRequest("Blocked", null, null, null, null, null, 0)
       )
     );
+  }
+
+  @Test
+  void updateTicket_publishesAssignmentEventOnlyOnValidReassignment() {
+    Ticket ticket = Ticket.builder()
+      .id(UUID.randomUUID())
+      .code("TF-1")
+      .title("Board API")
+      .description("Details")
+      .priority(TicketPriority.high)
+      .dueDate(OffsetDateTime.now(ZoneOffset.UTC).plusDays(5))
+      .isVisibleToMember(true)
+      .project(project)
+      .ticketStatus(todoStatus)
+      .reporter(reporterMember)
+      .assignee(reporterMember)
+      .version(0)
+      .build();
+
+    when(ticketRepository.findByCode("TF-1")).thenReturn(Optional.of(ticket));
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        reporterUser.getId()
+      )
+    ).thenReturn(Optional.of(reporterMember));
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        assigneeUser.getId()
+      )
+    ).thenReturn(Optional.of(assigneeMember));
+    when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(inv -> {
+      Ticket t = inv.getArgument(0);
+      t.setVersion(t.getVersion() + 1);
+      return t;
+    });
+
+    // Reassigning visible ticket to another member publishes event
+    service.updateTicket(
+      "TF-1",
+      reporterUser.getId(),
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        assigneeUser.getId(),
+        null,
+        null,
+        0
+      )
+    );
+
+    ArgumentCaptor<TicketAssignedEvent> eventCaptor = ArgumentCaptor.forClass(
+      TicketAssignedEvent.class
+    );
+    verify(eventPublisher, times(1)).publishEvent(eventCaptor.capture());
+    assertEquals("john@example.com", eventCaptor.getValue().assigneeEmail());
+    assertEquals("Jane Admin", eventCaptor.getValue().assignedByName());
+
+    // Repeating the same assignee does not publish another event
+    service.updateTicket(
+      "TF-1",
+      reporterUser.getId(),
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        assigneeUser.getId(),
+        null,
+        null,
+        1
+      )
+    );
+
+    // Self-assigning does not publish an event
+    service.updateTicket(
+      "TF-1",
+      reporterUser.getId(),
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        reporterUser.getId(),
+        null,
+        null,
+        2
+      )
+    );
+
+    // Reassigning a hidden ticket to a plain member does not publish an event
+    ticket.setVisibleToMember(false);
+    service.updateTicket(
+      "TF-1",
+      reporterUser.getId(),
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        assigneeUser.getId(),
+        null,
+        null,
+        3
+      )
+    );
+
+    verifyNoMoreInteractions(eventPublisher);
+  }
+
+  @Test
+  void getMyActiveTickets_returnsMappedPaginatedResponse() {
+    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC).plusDays(2);
+    List<MyTicketResponse> items = List.of(
+      new MyTicketResponse(
+        "TF-3",
+        "Critical bug",
+        "IN PROGRESS",
+        TicketPriority.critical,
+        dueDate
+      )
+    );
+    PageRequest pageable = PageRequest.of(1, 5);
+    Page<MyTicketResponse> pageResult = new PageImpl<>(items, pageable, 12);
+
+    when(
+      ticketRepository.findMyActiveTickets(
+        reporterUser.getId(),
+        ProjectStatus.archived,
+        List.of(ProjectRole.admin, ProjectRole.maintainer),
+        pageable
+      )
+    ).thenReturn(pageResult);
+
+    MyTicketsPageResponse response = service.getMyActiveTickets(
+      reporterUser.getId(),
+      1,
+      5
+    );
+
+    assertEquals(1, response.items().size());
+    assertEquals("TF-3", response.items().getFirst().code());
+    assertEquals(1, response.page());
+    assertEquals(5, response.size());
+    assertEquals(12L, response.totalItems());
+    assertEquals(3, response.totalPages());
+    assertTrue(response.hasNext());
+    assertTrue(response.hasPrevious());
+    assertFalse(response.items().isEmpty());
   }
 }

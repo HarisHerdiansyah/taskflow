@@ -1,13 +1,17 @@
 package com.github.harisherdiansyah.taskflowapi.ticket;
 
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
+import com.github.harisherdiansyah.taskflowapi.project.ProjectStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -140,4 +144,48 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
   );
 
   Optional<Ticket> findByCode(String code);
+
+  @Query(
+    value = """
+      SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse(
+          t.code,
+          t.title,
+          ts.name,
+          t.priority,
+          t.dueDate
+      )
+      FROM Ticket t
+      JOIN t.ticketStatus ts
+      JOIN t.project p
+      JOIN t.assignee pmAssignee
+      WHERE pmAssignee.user.id = :userId
+        AND ts.isDone = false
+        AND p.status <> :archivedStatus
+        AND (
+          pmAssignee.role IN :privilegedRoles
+          OR t.isVisibleToMember = true
+        )
+      ORDER BY t.priority DESC, t.dueDate ASC, t.createdAt DESC
+      """,
+    countQuery = """
+      SELECT COUNT(t.id)
+      FROM Ticket t
+      JOIN t.ticketStatus ts
+      JOIN t.project p
+      JOIN t.assignee pmAssignee
+      WHERE pmAssignee.user.id = :userId
+        AND ts.isDone = false
+        AND p.status <> :archivedStatus
+        AND (
+          pmAssignee.role IN :privilegedRoles
+          OR t.isVisibleToMember = true
+        )
+      """
+  )
+  Page<MyTicketResponse> findMyActiveTickets(
+    @Param("userId") UUID userId,
+    @Param("archivedStatus") ProjectStatus archivedStatus,
+    @Param("privilegedRoles") List<ProjectRole> privilegedRoles,
+    Pageable pageable
+  );
 }

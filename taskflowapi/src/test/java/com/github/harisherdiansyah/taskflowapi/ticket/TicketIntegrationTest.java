@@ -253,7 +253,8 @@ class TicketIntegrationTest {
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.data.tickets.TODO.length()").value(2))
       .andExpect(jsonPath("$.data.tickets.TODO[0].assignee").isNotEmpty())
-      .andExpect(jsonPath("$.data.tickets.TODO[0].dueDate").isNotEmpty());
+      .andExpect(jsonPath("$.data.tickets.TODO[0].dueDate").isNotEmpty())
+      .andExpect(jsonPath("$.data.tickets.TODO[0].version").value(0));
 
     // 5. Detail endpoint respects membership & visibility
     mockMvc
@@ -303,7 +304,8 @@ class TicketIntegrationTest {
                 inProgressStatus.getId(),
                 admin.getId(),
                 TicketPriority.critical,
-                null
+                null,
+                0
               )
             )
           )
@@ -323,7 +325,38 @@ class TicketIntegrationTest {
     assertNotNull(reloaded.getAssignedAt());
     assertEquals(1, reloaded.getVersion());
 
-    // Member cannot update hidden ticket; outsider cannot update visible ticket
+    // Stale version returns 409 Conflict; missing version returns 400 Bad Request
+    mockMvc
+      .perform(
+        patch("/api/tickets/TKT1-1")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(
+            objectMapper.writeValueAsString(
+              new UpdateTicketRequest(
+                "Stale Edit",
+                null,
+                null,
+                null,
+                null,
+                null,
+                0
+              )
+            )
+          )
+      )
+      .andExpect(status().isConflict());
+
+    mockMvc
+      .perform(
+        patch("/api/tickets/TKT1-1")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+          .contentType(MediaType.APPLICATION_JSON)
+          .content("{\"title\":\"Missing version\"}")
+      )
+      .andExpect(status().isBadRequest());
+
+    // Member cannot update hidden ticket; outsider cannot update visible ticket (even with stale version)
     mockMvc
       .perform(
         patch("/api/tickets/TKT1-99")
@@ -331,7 +364,7 @@ class TicketIntegrationTest {
           .contentType(MediaType.APPLICATION_JSON)
           .content(
             objectMapper.writeValueAsString(
-              new UpdateTicketRequest("Hacked", null, null, null, null, null)
+              new UpdateTicketRequest("Hacked", null, null, null, null, null, 99)
             )
           )
       )
@@ -344,7 +377,7 @@ class TicketIntegrationTest {
           .contentType(MediaType.APPLICATION_JSON)
           .content(
             objectMapper.writeValueAsString(
-              new UpdateTicketRequest("Hacked", null, null, null, null, null)
+              new UpdateTicketRequest("Hacked", null, null, null, null, null, 0)
             )
           )
       )
@@ -386,7 +419,15 @@ class TicketIntegrationTest {
           .contentType(MediaType.APPLICATION_JSON)
           .content(
             objectMapper.writeValueAsString(
-              new UpdateTicketRequest("Archived edit", null, null, null, null, null)
+              new UpdateTicketRequest(
+                "Archived edit",
+                null,
+                null,
+                null,
+                null,
+                null,
+                1
+              )
             )
           )
       )

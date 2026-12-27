@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.github.harisherdiansyah.taskflowapi.common.exception.ConflictException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
@@ -143,7 +144,8 @@ class TicketServiceTest {
         TicketPriority.high,
         "TODO",
         "John Member",
-        dueDate
+        dueDate,
+        0
       ),
       new ProjectTicketResponse(
         UUID.randomUUID(),
@@ -152,7 +154,8 @@ class TicketServiceTest {
         TicketPriority.low,
         "DONE",
         null,
-        dueDate
+        dueDate,
+        2
       )
     );
 
@@ -295,7 +298,7 @@ class TicketServiceTest {
       service.updateTicket(
         "TF-1",
         assigneeUser.getId(),
-        new UpdateTicketRequest("New", null, null, null, null, null)
+        new UpdateTicketRequest("New", null, null, null, null, null, 0)
       )
     );
 
@@ -324,7 +327,8 @@ class TicketServiceTest {
         doneStatus.getId(),
         null,
         TicketPriority.critical,
-        null
+        null,
+        0
       )
     );
 
@@ -335,13 +339,22 @@ class TicketServiceTest {
     assertEquals(TicketPriority.critical, updated.priority());
     assertEquals(1, updated.version());
 
-    // Archived project blocks update
+    // Stale version fails with ConflictException
+    assertThrows(ConflictException.class, () ->
+      service.updateTicket(
+        "TF-1",
+        reporterUser.getId(),
+        new UpdateTicketRequest("Stale Edit", null, null, null, null, null, 0)
+      )
+    );
+
+    // Archived project blocks update even if version is stale
     project.setStatus(ProjectStatus.archived);
     assertThrows(ForbiddenException.class, () ->
       service.updateTicket(
         "TF-1",
         reporterUser.getId(),
-        new UpdateTicketRequest("Blocked", null, null, null, null, null)
+        new UpdateTicketRequest("Blocked", null, null, null, null, null, 0)
       )
     );
   }

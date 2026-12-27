@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -20,6 +21,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 
+import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +53,27 @@ public class GlobalExceptionHandler {
       DuplicateResourceException ex,
       HttpServletRequest request) {
     return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), null, request);
+  }
+
+  @ExceptionHandler(ConflictException.class)
+  public ResponseEntity<ApiResponse<Void>> handleConflict(
+      ConflictException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), null, request);
+  }
+
+  @ExceptionHandler({
+      ObjectOptimisticLockingFailureException.class,
+      OptimisticLockException.class
+  })
+  public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(
+      Exception ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(
+        HttpStatus.CONFLICT,
+        "The resource was modified by another user. Please refresh and try again.",
+        null,
+        request);
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)

@@ -12,5 +12,6 @@ public record ProjectTicketResponse(
   @NotNull TicketPriority priority,
   @NotNull String status,
   String assignee,
-  @NotNull OffsetDateTime dueDate
+  @NotNull OffsetDateTime dueDate,
+  @NotNull Integer version
 ) {}

@@ -1,5 +1,6 @@
 package com.github.harisherdiansyah.taskflowapi.ticket;
 
+import com.github.harisherdiansyah.taskflowapi.common.exception.ConflictException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
@@ -185,6 +186,12 @@ public class TicketService {
 
     if (!ticket.isVisibleToMember() && caller.getRole() == ProjectRole.member) {
       throw new ForbiddenException("You're not allowed to update this ticket.");
+    }
+
+    if (!request.version().equals(ticket.getVersion())) {
+      throw new ConflictException(
+        "Ticket has been modified by another user. Please refresh and try again."
+      );
     }
 
     if (request.title() != null) {

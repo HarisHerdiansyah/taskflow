@@ -20,5 +20,5 @@ public record TicketInfoResponse(
   String reporter,
   @NotNull TicketPriority priority,
   @NotNull OffsetDateTime dueDate,
-  int version
+  @NotNull int version
 ) {}

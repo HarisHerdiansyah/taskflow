@@ -67,7 +67,8 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
           THEN CONCAT(uAssignee.firstName, ' ', uAssignee.lastName)
           ELSE NULL
         END,
-        t.dueDate
+        t.dueDate,
+        t.version
     )
     FROM Ticket t
     JOIN t.ticketStatus ts

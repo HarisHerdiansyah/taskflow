@@ -103,7 +103,7 @@ export function MemberBadge({
           {member.userName.charAt(0).toUpperCase()}
         </AvatarFallback>
       </Avatar>
-      <span className="text-sm">{member.userName}</span>
+      <span className="text-sm font-medium">{member.userName}</span>
     </div>
   );
 }

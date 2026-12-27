@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
+import { LoadingOverlay } from "@/components/ui/loading-overlay";
 import { apiClient } from "@/lib/api/client";
-import type { TicketInfoResponse } from "@/lib/api/generated";
+import type {
+  TicketInfoResponse,
+  UpdateTicketRequest,
+} from "@/lib/api/generated";
 import {
   getProjectMembersOptions,
+  getProjectTicketsQueryKey,
+  getTicketDetailQueryKey,
   getTicketStatusesOptions,
+  updateTicketMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import {
   DEFAULT_STATUS_COLOR,
@@ -23,6 +30,9 @@ import {
   SidebarField,
   type TicketMember,
 } from "./TicketSidebarFields";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
+import { endOfDay, isSameDay } from "date-fns";
 
 interface StatusOption {
   id: string;
@@ -67,6 +77,7 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
   const [dueDate, setDueDate] = useState<Date | undefined>(() =>
     parseOptionalDate(ticket.dueDate),
   );
+  const [onLoading, setOnLoading] = useState<boolean>(false);
 
   useEffect(() => {
     setStatusId(ticket.statusId);
@@ -75,25 +86,25 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
     setDueDate(parseOptionalDate(ticket.dueDate));
   }, [ticket]);
 
-  const statusOptions: StatusOption[] =
-    statusesRes?.data?.map((s) => ({
-      id: s.id,
-      name: s.name,
-      colorHex: s.colorHex,
-    })) ?? [
-      {
-        id: ticket.statusId,
-        name: ticket.status,
-        colorHex: DEFAULT_STATUS_COLOR,
-      },
-    ];
-
-  const selectedStatus: StatusOption =
-    statusOptions.find((s) => s.id === statusId) ?? {
+  const statusOptions: StatusOption[] = statusesRes?.data?.map((s) => ({
+    id: s.id,
+    name: s.name,
+    colorHex: s.colorHex,
+  })) ?? [
+    {
       id: ticket.statusId,
       name: ticket.status,
       colorHex: DEFAULT_STATUS_COLOR,
-    };
+    },
+  ];
+
+  const selectedStatus: StatusOption = statusOptions.find(
+    (s) => s.id === statusId,
+  ) ?? {
+    id: ticket.statusId,
+    name: ticket.status,
+    colorHex: DEFAULT_STATUS_COLOR,
+  };
 
   const memberOptions: TicketMember[] =
     membersRes?.data?.map((m) => ({
@@ -112,19 +123,56 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
       ? { userId: ticket.reporterId, userName: ticket.reporter }
       : null;
 
-  // TODO(api): integrate PATCH /api/tickets/{ticketCode} (updateTicketMutation)
-  // when Save Changes action is ready.
+  const queryClient = useQueryClient();
+  const updateTicketMutate = useMutation({
+    ...updateTicketMutation({ client: apiClient }),
+    onSuccess: async (res) => {
+      const detailKey = getTicketDetailQueryKey({
+        client: apiClient,
+        path: { ticketCode: ticket.code },
+      });
+      if (res?.data) {
+        queryClient.setQueryData(detailKey, res);
+      } else {
+        await queryClient.invalidateQueries({ queryKey: detailKey });
+      }
+      await queryClient.invalidateQueries({
+        queryKey: getProjectTicketsQueryKey({
+          client: apiClient,
+          path: { codePrefix },
+        }),
+      });
+      setOnLoading(false);
+      toast.success(res.message ?? "Ticket updated.");
+    },
+    onError: (error) => {
+      setOnLoading(false);
+      toast.error(error.message ?? "Something went wrong. Try again later.");
+    },
+  });
+
+  function onUpdate(body: UpdateTicketRequest) {
+    updateTicketMutate.mutate({
+      path: { ticketCode: ticket.code },
+      body,
+    });
+    setOnLoading(true);
+  }
 
   return (
-    <Card>
+    <Card className="self-start sticky top-6 overflow-hidden">
+      <LoadingOverlay show={onLoading} />
       <CardContent>
-        <div className="space-y-4 pt-6">
+        <div className="space-y-2">
           <SidebarDropdownField
             label="Status"
             value={selectedStatus}
             options={statusOptions}
             getOptionKey={(option) => option.id}
-            onSelect={(option) => setStatusId(option.id)}
+            onSelect={(option) => {
+              if (option.id === ticket.statusId) return;
+              onUpdate({ statusId: option.id });
+            }}
             renderItem={(option) => (
               <>
                 <span
@@ -137,24 +185,14 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
           />
 
           <SidebarDropdownField
-            label="Assignee"
-            value={selectedAssignee}
-            options={memberOptions}
-            getOptionKey={(member) => member?.userId ?? "unassigned"}
-            onSelect={(member) => setAssigneeId(member?.userId ?? null)}
-            renderItem={(member) => <MemberBadge member={member} />}
-          />
-
-          <SidebarField label="Reporter">
-            <MemberBadge member={reporter} emptyLabel="Unknown" />
-          </SidebarField>
-
-          <SidebarDropdownField
             label="Priority"
             value={priority}
             options={PRIORITY_OPTIONS}
             getOptionKey={(option) => option}
-            onSelect={setPriority}
+            onSelect={(option) => {
+              if (option === ticket.priority) return;
+              onUpdate({ priority: option });
+            }}
             renderItem={(option) => {
               const {
                 label,
@@ -174,8 +212,30 @@ export default function TicketSidebar({ ticket }: TicketSidebarProps) {
             label="Due Date"
             value={dueDate}
             placeholder="Set due date"
-            onSelect={setDueDate}
+            onSelect={(value) => {
+              if (!value) return;
+              if (dueDate && isSameDay(value, dueDate)) return;
+              onUpdate({ dueDate: endOfDay(value).toISOString() });
+            }}
           />
+
+          <SidebarDropdownField
+            label="Assignee"
+            value={selectedAssignee}
+            options={memberOptions}
+            getOptionKey={(member) => member?.userId ?? "unassigned"}
+            onSelect={(member) => {
+              if (assigneeId === member?.userId) return;
+              onUpdate({ assigneeId: member?.userId });
+            }}
+            renderItem={(member) => <MemberBadge member={member} />}
+          />
+
+          <Separator />
+
+          <SidebarField label="Reporter">
+            <MemberBadge member={reporter} emptyLabel="Unknown" />
+          </SidebarField>
         </div>
       </CardContent>
     </Card>

@@ -6,7 +6,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { getTicketDetailOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
-import TicketComment from "./TicketComment";
 import TicketDetail from "./TicketDetail";
 import TicketSidebar from "./TicketSidebar";
 
@@ -48,11 +47,12 @@ export default function TicketPageContent({
     <div className="mt-2 mb-16 grid grid-cols-3 gap-4">
       <TicketDetail
         code={ticket.code}
+        projectCodePrefix={ticket.projectCodePrefix}
         title={ticket.title}
         description={ticket.description}
       />
       <TicketSidebar ticket={ticket} />
-      <TicketComment comments={[]} />
+      {/*<TicketComment comments={[]} />*/}
     </div>
   );
 }

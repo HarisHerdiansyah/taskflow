@@ -71,7 +71,7 @@ export default function TicketCard({ ticket }: TicketCardProps) {
             </TooltipContent>
           </Tooltip>
         </div>
-        <div className="space-y-0.5">
+        <div className="flex flex-col gap-0.5 items-end">
           <div className="flex items-center gap-1">
             <PriorityIcon className={cn("h-5 w-5", priorityColorClass)} />
             <p className="text-sm">{priorityLabel}</p>

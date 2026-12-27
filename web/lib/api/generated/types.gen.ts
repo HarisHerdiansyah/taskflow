@@ -276,6 +276,36 @@ export type ApiResponseListActiveSessionResponse = {
     timestamp: string;
 };
 
+export type ApiResponseMyTicketsPageResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: MyTicketsPageResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type MyTicketResponse = {
+    code: string;
+    title: string;
+    status: string;
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    dueDate: string;
+};
+
+export type MyTicketsPageResponse = {
+    items: Array<MyTicketResponse>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrevious: boolean;
+};
+
 export type ApiResponseListProjectAggregateResponse = {
     success: boolean;
     status: number;
@@ -1021,6 +1051,25 @@ export type GetActiveSessionsResponses = {
 };
 
 export type GetActiveSessionsResponse = GetActiveSessionsResponses[keyof GetActiveSessionsResponses];
+
+export type GetMyActiveTicketsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        page?: number;
+        size?: number;
+    };
+    url: '/api/tickets/me';
+};
+
+export type GetMyActiveTicketsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseMyTicketsPageResponse;
+};
+
+export type GetMyActiveTicketsResponse = GetMyActiveTicketsResponses[keyof GetMyActiveTicketsResponses];
 
 export type GetProjectMembersData = {
     body?: never;

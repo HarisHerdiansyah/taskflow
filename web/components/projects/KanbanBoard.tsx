@@ -34,6 +34,7 @@ import TicketContainer from "./TicketContainer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import {
+  getMyActiveTicketsQueryKey,
   getProjectTicketsOptions,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
@@ -162,9 +163,14 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
       } else {
         await queryClient.invalidateQueries({ queryKey: detailKey });
       }
-      await queryClient.invalidateQueries({
-        queryKey: boardKey,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: boardKey,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
+        }),
+      ]);
       toast.success(res.message ?? "Status updated.");
     },
     onError: async (error, _, context) => {

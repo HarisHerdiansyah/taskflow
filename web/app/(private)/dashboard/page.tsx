@@ -3,7 +3,12 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ProjectDialog, ProjectMapper } from "@/components/dashboard";
+import {
+  MyActiveTicketsTable,
+  ProjectDialog,
+  ProjectMapper,
+} from "@/components/dashboard";
+import { Separator } from "@/components/ui/separator";
 import { apiClient } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { getProjectListOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
@@ -26,6 +31,8 @@ export default function DashboardPage() {
         <ProjectDialog />
       </div>
       <ProjectMapper projects={data?.data ?? []} isLoading={isPending} />
+      <Separator className="my-8" />
+      <MyActiveTicketsTable />
     </div>
   );
 }

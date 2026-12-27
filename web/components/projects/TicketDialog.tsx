@@ -47,6 +47,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createTicketMutation,
+  getMyActiveTicketsQueryKey,
   getProjectListQueryKey,
   getProjectMembersOptions,
   getProjectTicketsQueryKey,
@@ -120,6 +121,9 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
         }),
         queryClient.invalidateQueries({
           queryKey: getProjectListQueryKey({ client: apiClient }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
         }),
       ]);
       setOpen(false);

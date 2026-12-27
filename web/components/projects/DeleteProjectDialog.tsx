@@ -19,6 +19,7 @@ import { apiClient } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import {
   archiveProjectMutation,
+  getMyActiveTicketsQueryKey,
   getProjectInfoQueryKey,
   getProjectListQueryKey,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
@@ -55,6 +56,9 @@ export default function DeleteProjectDialog({
         }),
         queryClient.invalidateQueries({
           queryKey: getProjectListQueryKey({ client: apiClient }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
         }),
       ]);
       toast.success(data?.message ?? "Project has been archived.");

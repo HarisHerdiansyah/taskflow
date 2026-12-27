@@ -10,6 +10,7 @@ import type {
   UpdateTicketRequest,
 } from "@/lib/api/generated";
 import {
+  getMyActiveTicketsQueryKey,
   getProjectMembersOptions,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
@@ -125,12 +126,17 @@ export default function TicketSidebar({
       } else {
         await queryClient.invalidateQueries({ queryKey: detailKey });
       }
-      await queryClient.invalidateQueries({
-        queryKey: getProjectTicketsQueryKey({
-          client: apiClient,
-          path: { codePrefix },
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getProjectTicketsQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
         }),
-      });
+        queryClient.invalidateQueries({
+          queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
+        }),
+      ]);
       toast.success(res.message ?? "Ticket updated.");
     },
     onError: async (error) => {

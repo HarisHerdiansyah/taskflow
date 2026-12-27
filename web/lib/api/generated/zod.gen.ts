@@ -285,6 +285,39 @@ export const zApiResponseListActiveSessionResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zMyTicketResponse = z.object({
+    code: z.string(),
+    title: z.string(),
+    status: z.string(),
+    priority: z.enum([
+        'low',
+        'medium',
+        'high',
+        'critical'
+    ]),
+    dueDate: z.string().datetime()
+});
+
+export const zMyTicketsPageResponse = z.object({
+    items: z.array(zMyTicketResponse),
+    page: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    size: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    totalItems: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    totalPages: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    hasNext: z.boolean(),
+    hasPrevious: z.boolean()
+});
+
+export const zApiResponseMyTicketsPageResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zMyTicketsPageResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zProjectAggregateResponse = z.object({
     projectName: z.string(),
     codePrefix: z.string(),
@@ -718,6 +751,16 @@ export const zRevokeAllSessionsResponse = zApiResponseVoid;
  * OK
  */
 export const zGetActiveSessionsResponse = zApiResponseListActiveSessionResponse;
+
+export const zGetMyActiveTicketsQuery = z.object({
+    page: z.number().int().gte(0).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0),
+    size: z.number().int().gte(1).lte(50).optional().default(10)
+});
+
+/**
+ * OK
+ */
+export const zGetMyActiveTicketsResponse = zApiResponseMyTicketsPageResponse;
 
 export const zGetProjectMembersPath = z.object({
     codePrefix: z.string()

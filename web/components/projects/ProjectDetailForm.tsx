@@ -36,6 +36,7 @@ import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage, handleApiFormError } from "@/lib/api/errors";
 import type { ProjectInfoResponse } from "@/lib/api/generated";
 import {
+  getMyActiveTicketsQueryKey,
   getProjectInfoQueryKey,
   getProjectListQueryKey,
   getProjectMembersOptions,
@@ -119,6 +120,9 @@ export default function ProjectDetailForm({
       }),
       queryClient.invalidateQueries({
         queryKey: getProjectListQueryKey({ client: apiClient }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
       }),
     ]);
 

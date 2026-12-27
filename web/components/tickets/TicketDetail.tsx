@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError, isApiConflictError } from "@/lib/api/errors";
 import {
+  getMyActiveTicketsQueryKey,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
   updateTicketMutation,
@@ -100,12 +101,17 @@ export default function TicketDetail({
       } else {
         await queryClient.invalidateQueries({ queryKey: detailKey });
       }
-      await queryClient.invalidateQueries({
-        queryKey: getProjectTicketsQueryKey({
-          client: apiClient,
-          path: { codePrefix: projectCodePrefix },
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getProjectTicketsQueryKey({
+            client: apiClient,
+            path: { codePrefix: projectCodePrefix },
+          }),
         }),
-      });
+        queryClient.invalidateQueries({
+          queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
+        }),
+      ]);
       toast.success(res?.message ?? "Ticket updated.");
       setOnEdit(false);
     },

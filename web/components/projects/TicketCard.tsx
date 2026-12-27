@@ -46,7 +46,7 @@ export default function TicketCard({
   return (
     <div
       className={cn(
-        "w-full h-[150px] bg-white p-3 rounded-md flex flex-col justify-between",
+        "w-full min-h-[104px] bg-white p-2.5 gap-2.5 rounded-md border border-black/5 shadow-xs flex flex-col justify-between",
         isOverlay && "shadow-lg cursor-grabbing ring-1 ring-black/5",
         !isOverlay && !disabled && "cursor-grab",
         !isOverlay && isDragging && "opacity-30",
@@ -57,17 +57,17 @@ export default function TicketCard({
       {...(isOverlay ? {} : attributes)}
     >
       <Link href={`/tickets/${ticket.code}`}>
-        <h3 className="line-clamp-2 hover:underline cursor-pointer">
+        <h3 className="text-sm font-medium leading-snug line-clamp-2 hover:underline cursor-pointer">
           [{ticket.code}] {ticket.title}
         </h3>
       </Link>
       <div className="flex justify-between items-end">
         <div className="space-y-0.5">
-          <p className="text-xs">Assigned To:</p>
+          <p className="text-[11px] text-muted-foreground">Assigned To:</p>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Avatar className="h-[38px] w-[38px] hover:cursor-pointer">
-                <AvatarFallback className="text-sm font-medium">
+              <Avatar className="h-7 w-7 hover:cursor-pointer">
+                <AvatarFallback className="text-xs font-medium">
                   {assigneeInitial}
                 </AvatarFallback>
               </Avatar>
@@ -79,12 +79,12 @@ export default function TicketCard({
         </div>
         <div className="flex flex-col gap-0.5 items-end">
           <div className="flex items-center gap-1">
-            <PriorityIcon className={cn("h-5 w-5", priorityColorClass)} />
-            <p className="text-sm">{priorityLabel}</p>
+            <PriorityIcon className={cn("h-4 w-4", priorityColorClass)} />
+            <p className="text-xs">{priorityLabel}</p>
           </div>
           <div className="flex justify-start items-center gap-1">
-            <CalendarDays size={14} className="text-gray-800" />
-            <p className="text-sm">{formattedDueDate}</p>
+            <CalendarDays size={12} className="text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">{formattedDueDate}</p>
           </div>
         </div>
       </div>

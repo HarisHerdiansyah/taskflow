@@ -170,6 +170,7 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
+          size="sm"
           disabled={isArchived}
           title={isArchived ? "Archived projects are read-only" : undefined}
         >

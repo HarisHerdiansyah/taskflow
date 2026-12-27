@@ -11,10 +11,10 @@ export default async function ProjectsPage({
   const { projectId } = await params;
   return (
     <>
-      <div className="px-4 md:px-6 lg:px-12 py-6 flex justify-between items-center">
-        <h1 className="text-3xl font-semibold">Project Board</h1>
+      <div className="px-4 md:px-6 lg:px-12 pt-5 pb-3 flex flex-wrap justify-between items-center gap-3">
+        <h1 className="text-2xl font-semibold">Project Board</h1>
         <div className="flex gap-2">
-          <Button variant="outline" asChild>
+          <Button variant="outline" size="sm" asChild>
             <Link href={`/projects/${projectId}/detail`}>
               <Settings />
               Project Settings

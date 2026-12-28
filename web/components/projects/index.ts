@@ -5,6 +5,7 @@ export { default as TicketDialog } from "./TicketDialog";
 export { default as ProjectDetailForm } from "./ProjectDetailForm";
 export { default as ProjectInvitations } from "./ProjectInvitations";
 export { default as ProjectMember } from "./ProjectMember";
+export { default as ProjectSprints } from "./ProjectSprints";
 export { default as ProjectWorkflow } from "./ProjectWorkflow";
 export { default as AddMemberDialog } from "./AddMemberDialog";
 export { default as DeleteMemberDialog } from "./DeleteMemberDialog";

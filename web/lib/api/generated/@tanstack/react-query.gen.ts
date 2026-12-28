@@ -3,13 +3,41 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acceptInvitation, archiveProject, cancelProjectInvitation, changePassword, createProject, createTicket, createTicketStatus, declineInvitation, deleteTicketStatus, forgotPassword, getActiveSessions, getCurrentUserProfile, getInvitationInfo, getMyActiveTickets, getProjectInfo, getProjectInvitations, getProjectList, getProjectMembers, getProjectTickets, getTicketDetail, getTicketStatuses, health, inviteProjectMember, kickProjectMember, leaveProject, login, logout, type Options, refresh, register, reorderTicketStatuses, resendVerification, resetPassword, revokeAllSessions, revokeSession, transferAdmin, unarchiveProject, updateMemberRole, updateProfile, updateProject, updateTicket, updateTicketStatus, verifyEmail } from '../sdk.gen';
-import type { AcceptInvitationData, AcceptInvitationResponse2, ArchiveProjectData, ArchiveProjectResponse, CancelProjectInvitationData, CancelProjectInvitationResponse, ChangePasswordData, ChangePasswordResponse, CreateProjectData, CreateProjectResponse, CreateTicketData, CreateTicketResponse, CreateTicketStatusData, CreateTicketStatusResponse, DeclineInvitationData, DeclineInvitationResponse, DeleteTicketStatusData, DeleteTicketStatusResponse, ForgotPasswordData, ForgotPasswordResponse, GetActiveSessionsData, GetActiveSessionsResponse, GetCurrentUserProfileData, GetCurrentUserProfileResponse, GetInvitationInfoData, GetInvitationInfoResponse, GetMyActiveTicketsData, GetMyActiveTicketsResponse, GetProjectInfoData, GetProjectInfoResponse, GetProjectInvitationsData, GetProjectInvitationsResponse, GetProjectListData, GetProjectListResponse, GetProjectMembersData, GetProjectMembersResponse, GetProjectTicketsData, GetProjectTicketsResponse, GetTicketDetailData, GetTicketDetailResponse, GetTicketStatusesData, GetTicketStatusesResponse, HealthData, HealthResponse2, InviteProjectMemberData, InviteProjectMemberResponse, KickProjectMemberData, KickProjectMemberResponse, LeaveProjectData, LeaveProjectResponse, LoginData, LoginResponse2, LogoutData, LogoutResponse, RefreshData, RefreshResponse, RegisterData, RegisterResponse, ReorderTicketStatusesData, ReorderTicketStatusesResponse, ResendVerificationData, ResendVerificationResponse, ResetPasswordData, ResetPasswordResponse, RevokeAllSessionsData, RevokeAllSessionsResponse, RevokeSessionData, RevokeSessionResponse, TransferAdminData, TransferAdminResponse, UnarchiveProjectData, UnarchiveProjectResponse, UpdateMemberRoleData, UpdateMemberRoleResponse, UpdateProfileData, UpdateProfileResponse, UpdateProjectData, UpdateProjectResponse, UpdateTicketData, UpdateTicketResponse, UpdateTicketStatusData, UpdateTicketStatusResponse, VerifyEmailData, VerifyEmailResponse } from '../types.gen';
+import { acceptInvitation, archiveProject, cancelProjectInvitation, changePassword, createProject, createSprint, createTicket, createTicketStatus, declineInvitation, deleteSprint, deleteTicketStatus, forgotPassword, getActiveSessions, getCurrentUserProfile, getInvitationInfo, getMyActiveTickets, getProjectInfo, getProjectInvitations, getProjectList, getProjectMembers, getProjectSprints, getProjectTickets, getTicketDetail, getTicketStatuses, health, inviteProjectMember, kickProjectMember, leaveProject, login, logout, type Options, refresh, register, reorderTicketStatuses, resendVerification, resetPassword, revokeAllSessions, revokeSession, transferAdmin, unarchiveProject, updateMemberRole, updateProfile, updateProject, updateSprint, updateTicket, updateTicketStatus, verifyEmail } from '../sdk.gen';
+import type { AcceptInvitationData, AcceptInvitationResponse2, ArchiveProjectData, ArchiveProjectResponse, CancelProjectInvitationData, CancelProjectInvitationResponse, ChangePasswordData, ChangePasswordResponse, CreateProjectData, CreateProjectResponse, CreateSprintData, CreateSprintResponse, CreateTicketData, CreateTicketResponse, CreateTicketStatusData, CreateTicketStatusResponse, DeclineInvitationData, DeclineInvitationResponse, DeleteSprintData, DeleteSprintResponse, DeleteTicketStatusData, DeleteTicketStatusResponse, ForgotPasswordData, ForgotPasswordResponse, GetActiveSessionsData, GetActiveSessionsResponse, GetCurrentUserProfileData, GetCurrentUserProfileResponse, GetInvitationInfoData, GetInvitationInfoResponse, GetMyActiveTicketsData, GetMyActiveTicketsResponse, GetProjectInfoData, GetProjectInfoResponse, GetProjectInvitationsData, GetProjectInvitationsResponse, GetProjectListData, GetProjectListResponse, GetProjectMembersData, GetProjectMembersResponse, GetProjectSprintsData, GetProjectSprintsResponse, GetProjectTicketsData, GetProjectTicketsResponse, GetTicketDetailData, GetTicketDetailResponse, GetTicketStatusesData, GetTicketStatusesResponse, HealthData, HealthResponse2, InviteProjectMemberData, InviteProjectMemberResponse, KickProjectMemberData, KickProjectMemberResponse, LeaveProjectData, LeaveProjectResponse, LoginData, LoginResponse2, LogoutData, LogoutResponse, RefreshData, RefreshResponse, RegisterData, RegisterResponse, ReorderTicketStatusesData, ReorderTicketStatusesResponse, ResendVerificationData, ResendVerificationResponse, ResetPasswordData, ResetPasswordResponse, RevokeAllSessionsData, RevokeAllSessionsResponse, RevokeSessionData, RevokeSessionResponse, TransferAdminData, TransferAdminResponse, UnarchiveProjectData, UnarchiveProjectResponse, UpdateMemberRoleData, UpdateMemberRoleResponse, UpdateProfileData, UpdateProfileResponse, UpdateProjectData, UpdateProjectResponse, UpdateSprintData, UpdateSprintResponse, UpdateTicketData, UpdateTicketResponse, UpdateTicketStatusData, UpdateTicketStatusResponse, VerifyEmailData, VerifyEmailResponse } from '../types.gen';
 
 export const reorderTicketStatusesMutation = (options?: Partial<Options<ReorderTicketStatusesData>>): UseMutationOptions<ReorderTicketStatusesResponse, DefaultError, Options<ReorderTicketStatusesData>> => {
     const mutationOptions: UseMutationOptions<ReorderTicketStatusesResponse, DefaultError, Options<ReorderTicketStatusesData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await reorderTicketStatuses({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const deleteSprintMutation = (options?: Partial<Options<DeleteSprintData>>): UseMutationOptions<DeleteSprintResponse, DefaultError, Options<DeleteSprintData>> => {
+    const mutationOptions: UseMutationOptions<DeleteSprintResponse, DefaultError, Options<DeleteSprintData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteSprint({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const updateSprintMutation = (options?: Partial<Options<UpdateSprintData>>): UseMutationOptions<UpdateSprintResponse, DefaultError, Options<UpdateSprintData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSprintResponse, DefaultError, Options<UpdateSprintData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateSprint({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -158,6 +186,35 @@ export const createTicketMutation = (options?: Partial<Options<CreateTicketData>
     const mutationOptions: UseMutationOptions<CreateTicketResponse, DefaultError, Options<CreateTicketData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await createTicket({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getProjectSprintsQueryKey = (options: Options<GetProjectSprintsData>) => createQueryKey('getProjectSprints', options);
+
+export const getProjectSprintsOptions = (options: Options<GetProjectSprintsData>) => queryOptions<GetProjectSprintsResponse, DefaultError, GetProjectSprintsResponse, ReturnType<typeof getProjectSprintsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getProjectSprints({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getProjectSprintsQueryKey(options)
+});
+
+export const createSprintMutation = (options?: Partial<Options<CreateSprintData>>): UseMutationOptions<CreateSprintResponse, DefaultError, Options<CreateSprintData>> => {
+    const mutationOptions: UseMutationOptions<CreateSprintResponse, DefaultError, Options<CreateSprintData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createSprint({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

@@ -25,6 +25,42 @@ export const zApiResponseListTicketStatusResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zSprintRequest = z.object({
+    title: z.string().min(0).max(255),
+    description: z.string().optional(),
+    startDate: z.string().datetime(),
+    endDate: z.string().datetime(),
+    status: z.enum([
+        'planned',
+        'active',
+        'completed'
+    ])
+});
+
+export const zSprintResponse = z.object({
+    id: z.string().uuid(),
+    projectId: z.string().uuid(),
+    title: z.string(),
+    description: z.string(),
+    status: z.enum([
+        'planned',
+        'active',
+        'completed'
+    ]),
+    startDate: z.string().datetime(),
+    endDate: z.string().datetime()
+});
+
+export const zApiResponseSprintResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zSprintResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zCreateTicketStatusRequest = z.object({
     name: z.string().min(1).max(50),
     colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
@@ -384,6 +420,16 @@ export const zApiResponseProjectTicketsBoardResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zApiResponseListSprintResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zSprintResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zProjectMemberResponse = z.object({
     userId: z.string().uuid(),
     userName: z.string(),
@@ -458,6 +504,28 @@ export const zReorderTicketStatusesPath = z.object({
  */
 export const zReorderTicketStatusesResponse = zApiResponseListTicketStatusResponse;
 
+export const zDeleteSprintPath = z.object({
+    codePrefix: z.string(),
+    sprintId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zDeleteSprintResponse = zApiResponseVoid;
+
+export const zUpdateSprintBody = zSprintRequest;
+
+export const zUpdateSprintPath = z.object({
+    codePrefix: z.string(),
+    sprintId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zUpdateSprintResponse = zApiResponseSprintResponse;
+
 export const zGetTicketStatusesPath = z.object({
     codePrefix: z.string()
 });
@@ -529,6 +597,26 @@ export const zCreateTicketPath = z.object({
  * OK
  */
 export const zCreateTicketResponse = zApiResponseTicketInfoResponse;
+
+export const zGetProjectSprintsPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetProjectSprintsResponse = zApiResponseListSprintResponse;
+
+export const zCreateSprintBody = zSprintRequest;
+
+export const zCreateSprintPath = z.object({
+    codePrefix: z.string()
+});
+
+/**
+ * OK
+ */
+export const zCreateSprintResponse = zApiResponseSprintResponse;
 
 export const zKickProjectMemberBody = zKickMemberRequest;
 

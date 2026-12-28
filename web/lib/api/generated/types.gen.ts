@@ -29,6 +29,36 @@ export type TicketStatusResponse = {
     ticketCount?: number;
 };
 
+export type SprintRequest = {
+    title: string;
+    description?: string;
+    startDate: string;
+    endDate: string;
+    status: 'planned' | 'active' | 'completed';
+};
+
+export type ApiResponseSprintResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: SprintResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type SprintResponse = {
+    id: string;
+    projectId: string;
+    title: string;
+    description: string;
+    status: 'planned' | 'active' | 'completed';
+    startDate: string;
+    endDate: string;
+};
+
 export type CreateTicketStatusRequest = {
     name: string;
     colorHex: string;
@@ -368,6 +398,18 @@ export type ProjectTicketsBoardResponse = {
     };
 };
 
+export type ApiResponseListSprintResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<SprintResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
 export type ApiResponseListProjectMemberResponse = {
     success: boolean;
     status: number;
@@ -450,6 +492,44 @@ export type ReorderTicketStatusesResponses = {
 };
 
 export type ReorderTicketStatusesResponse = ReorderTicketStatusesResponses[keyof ReorderTicketStatusesResponses];
+
+export type DeleteSprintData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+        sprintId: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/sprints/{sprintId}';
+};
+
+export type DeleteSprintResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseVoid;
+};
+
+export type DeleteSprintResponse = DeleteSprintResponses[keyof DeleteSprintResponses];
+
+export type UpdateSprintData = {
+    body: SprintRequest;
+    path: {
+        codePrefix: string;
+        sprintId: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/sprints/{sprintId}';
+};
+
+export type UpdateSprintResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseSprintResponse;
+};
+
+export type UpdateSprintResponse = UpdateSprintResponses[keyof UpdateSprintResponses];
 
 export type GetTicketStatusesData = {
     body?: never;
@@ -590,6 +670,42 @@ export type CreateTicketResponses = {
 };
 
 export type CreateTicketResponse = CreateTicketResponses[keyof CreateTicketResponses];
+
+export type GetProjectSprintsData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/sprints';
+};
+
+export type GetProjectSprintsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListSprintResponse;
+};
+
+export type GetProjectSprintsResponse = GetProjectSprintsResponses[keyof GetProjectSprintsResponses];
+
+export type CreateSprintData = {
+    body: SprintRequest;
+    path: {
+        codePrefix: string;
+    };
+    query?: never;
+    url: '/api/projects/{codePrefix}/sprints';
+};
+
+export type CreateSprintResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseSprintResponse;
+};
+
+export type CreateSprintResponse = CreateSprintResponses[keyof CreateSprintResponses];
 
 export type KickProjectMemberData = {
     body: KickMemberRequest;

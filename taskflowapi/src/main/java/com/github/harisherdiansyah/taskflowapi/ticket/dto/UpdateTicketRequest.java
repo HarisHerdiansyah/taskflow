@@ -26,6 +26,8 @@ public record UpdateTicketRequest(
   TicketPriority priority,
   OffsetDateTime dueDate,
   Boolean isVisibleToMember,
+  UUID sprintId,
+  Boolean clearSprint,
 
   @NotNull Integer version
 ) {}

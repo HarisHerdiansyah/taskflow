@@ -19,5 +19,7 @@ public record CreateTicketRequest(
 
   @NotNull(message = "Priority is required") TicketPriority priority,
 
-  @NotNull(message = "Due date is required") OffsetDateTime dueDate
+  @NotNull(message = "Due date is required") OffsetDateTime dueDate,
+
+  UUID sprintId
 ) {}

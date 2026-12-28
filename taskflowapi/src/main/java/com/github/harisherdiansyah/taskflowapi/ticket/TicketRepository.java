@@ -4,6 +4,7 @@ import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketListItemResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
@@ -86,6 +87,7 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     LEFT JOIN t.assignee pmAssignee
     LEFT JOIN pmAssignee.user uAssignee
     WHERE p.codePrefix = :codePrefix
+      AND t.sprint.id = :sprintId
       AND pmCaller.user.id = :userId
       AND (
         pmCaller.role IN :privilegedRoles
@@ -96,8 +98,68 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
   )
   List<ProjectTicketResponse> findProjectTickets(
     @Param("codePrefix") String codePrefix,
+    @Param("sprintId") UUID sprintId,
     @Param("userId") UUID userId,
     @Param("privilegedRoles") List<ProjectRole> privilegedRoles
+  );
+
+  @Query(
+    value = """
+      SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketListItemResponse(
+          t.id,
+          sp.title,
+          t.code,
+          t.title,
+          ts.name,
+          t.priority,
+          CASE
+            WHEN uAssignee.id IS NOT NULL
+            THEN CONCAT(uAssignee.firstName, ' ', uAssignee.lastName)
+            ELSE NULL
+          END,
+          CASE
+            WHEN uReporter.id IS NOT NULL
+            THEN CONCAT(uReporter.firstName, ' ', uReporter.lastName)
+            ELSE NULL
+          END,
+          t.dueDate,
+          t.isVisibleToMember
+      )
+      FROM Ticket t
+      JOIN t.ticketStatus ts
+      JOIN t.project p
+      JOIN p.members pmCaller
+      LEFT JOIN t.sprint sp
+      LEFT JOIN t.assignee pmAssignee
+      LEFT JOIN pmAssignee.user uAssignee
+      LEFT JOIN t.reporter pmReporter
+      LEFT JOIN pmReporter.user uReporter
+      WHERE p.codePrefix = :codePrefix
+        AND pmCaller.user.id = :userId
+        AND (
+          pmCaller.role IN :privilegedRoles
+          OR t.isVisibleToMember = true
+        )
+      ORDER BY t.createdAt DESC, t.code DESC
+      """,
+    countQuery = """
+      SELECT COUNT(t.id)
+      FROM Ticket t
+      JOIN t.project p
+      JOIN p.members pmCaller
+      WHERE p.codePrefix = :codePrefix
+        AND pmCaller.user.id = :userId
+        AND (
+          pmCaller.role IN :privilegedRoles
+          OR t.isVisibleToMember = true
+        )
+      """
+  )
+  Page<ProjectTicketListItemResponse> findProjectTicketList(
+    @Param("codePrefix") String codePrefix,
+    @Param("userId") UUID userId,
+    @Param("privilegedRoles") List<ProjectRole> privilegedRoles,
+    Pageable pageable
   );
 
   @Query(
@@ -125,12 +187,15 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
         t.priority,
         t.dueDate,
         t.version,
-        t.isVisibleToMember
+        t.isVisibleToMember,
+        sp.id,
+        sp.title
     )
     FROM Ticket t
     JOIN t.ticketStatus ts
     JOIN t.project p
     JOIN p.members pmCaller
+    LEFT JOIN t.sprint sp
     LEFT JOIN t.assignee pmAssignee
     LEFT JOIN pmAssignee.user uAssignee
     LEFT JOIN t.reporter pmReporter

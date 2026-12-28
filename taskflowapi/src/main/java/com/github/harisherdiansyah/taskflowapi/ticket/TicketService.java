@@ -1,5 +1,6 @@
 package com.github.harisherdiansyah.taskflowapi.ticket;
 
+import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ConflictException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
@@ -9,12 +10,18 @@ import com.github.harisherdiansyah.taskflowapi.project.ProjectMemberRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectStatus;
+import com.github.harisherdiansyah.taskflowapi.project.Sprint;
+import com.github.harisherdiansyah.taskflowapi.project.SprintRepository;
+import com.github.harisherdiansyah.taskflowapi.project.SprintStatus;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardActiveSprintResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketsPageResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketListItemResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketsBoardResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketsPageResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.UpdateTicketRequest;
 import com.github.harisherdiansyah.taskflowapi.user.User;
@@ -50,11 +57,12 @@ public class TicketService {
 
   private final ProjectMemberRepository projectMemberRepository;
   private final ProjectRepository projectRepository;
+  private final SprintRepository sprintRepository;
   private final TicketRepository ticketRepository;
   private final TicketStatusRepository ticketStatusRepository;
   private final ApplicationEventPublisher eventPublisher;
 
-  /** Returns project workflow columns and visible tickets grouped by status name. */
+  /** Returns project workflow columns, active sprint metadata, and visible active-sprint tickets grouped by status name. */
   @Transactional(readOnly = true)
   public ProjectTicketsBoardResponse getProjectTickets(
     String codePrefix,
@@ -63,8 +71,17 @@ public class TicketService {
     List<BoardStatusResponse> workflows = ticketRepository.findBoardStatuses(
       codePrefix
     );
+    Sprint activeSprint = sprintRepository
+      .findByProjectCodePrefixAndStatus(codePrefix, SprintStatus.active)
+      .orElse(null);
+
+    if (activeSprint == null) {
+      return new ProjectTicketsBoardResponse(workflows, Map.of(), null);
+    }
+
     List<ProjectTicketResponse> tickets = ticketRepository.findProjectTickets(
       codePrefix,
+      activeSprint.getId(),
       userId,
       PRIVILEGED_ROLES
     );
@@ -79,7 +96,46 @@ public class TicketService {
         )
       );
 
-    return new ProjectTicketsBoardResponse(workflows, ticketsGrouped);
+    BoardActiveSprintResponse activeSprintResponse =
+      new BoardActiveSprintResponse(
+        activeSprint.getId(),
+        activeSprint.getTitle(),
+        activeSprint.getStartDate(),
+        activeSprint.getEndDate()
+      );
+
+    return new ProjectTicketsBoardResponse(
+      workflows,
+      ticketsGrouped,
+      activeSprintResponse
+    );
+  }
+
+  /** Returns a paginated list of all visible project tickets (across sprints and backlog). */
+  @Transactional(readOnly = true)
+  public ProjectTicketsPageResponse getProjectTicketList(
+    String codePrefix,
+    UUID userId,
+    int page,
+    int size
+  ) {
+    Pageable pageable = PageRequest.of(page, size);
+    Page<ProjectTicketListItemResponse> result =
+      ticketRepository.findProjectTicketList(
+        codePrefix,
+        userId,
+        PRIVILEGED_ROLES,
+        pageable
+      );
+    return new ProjectTicketsPageResponse(
+      result.getContent(),
+      result.getNumber(),
+      result.getSize(),
+      result.getTotalElements(),
+      result.getTotalPages(),
+      result.hasNext(),
+      result.hasPrevious()
+    );
   }
 
   /** Returns a paginated list of non-done, visible tickets assigned to {@code userId} across active projects. */
@@ -154,6 +210,10 @@ public class TicketService {
         )
       );
 
+    Sprint sprint = request.sprintId() != null
+      ? resolveAssignableSprint(request.sprintId(), project.getId())
+      : null;
+
     Integer nextCounter = ticketRepository.incrementAndGetTicketCounter(
       codePrefix
     );
@@ -171,6 +231,7 @@ public class TicketService {
       .dueDate(request.dueDate())
       .assignedAt(assignee != null ? OffsetDateTime.now(ZoneOffset.UTC) : null)
       .project(project)
+      .sprint(sprint)
       .reporter(reporter)
       .assignee(assignee)
       .ticketStatus(initialStatus)
@@ -273,6 +334,20 @@ public class TicketService {
       }
       ticket.setVisibleToMember(request.isVisibleToMember());
     }
+    if (
+      Boolean.TRUE.equals(request.clearSprint()) && request.sprintId() != null
+    ) {
+      throw new BadRequestException(
+        "Cannot specify both sprintId and clearSprint."
+      );
+    }
+    if (Boolean.TRUE.equals(request.clearSprint())) {
+      ticket.setSprint(null);
+    } else if (request.sprintId() != null) {
+      ticket.setSprint(
+        resolveAssignableSprint(request.sprintId(), project.getId())
+      );
+    }
 
     Ticket saved = ticketRepository.saveAndFlush(ticket);
     publishAssignmentIfEligible(saved, reassignedTo, caller);
@@ -315,11 +390,24 @@ public class TicketService {
     );
   }
 
+  private Sprint resolveAssignableSprint(UUID sprintId, UUID projectId) {
+    Sprint sprint = sprintRepository
+      .findByIdAndProjectId(sprintId, projectId)
+      .orElseThrow(() -> new DataNotFoundException("Sprint not found."));
+    if (sprint.getStatus() == SprintStatus.completed) {
+      throw new BadRequestException(
+        "Cannot assign a ticket to a completed sprint."
+      );
+    }
+    return sprint;
+  }
+
   private TicketInfoResponse toTicketInfoResponse(Ticket ticket) {
     ProjectMember assignee = ticket.getAssignee();
     ProjectMember reporter = ticket.getReporter();
     User assigneeUser = assignee != null ? assignee.getUser() : null;
     User reporterUser = reporter != null ? reporter.getUser() : null;
+    Sprint sprint = ticket.getSprint();
 
     return new TicketInfoResponse(
       ticket.getId(),
@@ -336,7 +424,9 @@ public class TicketService {
       ticket.getPriority(),
       ticket.getDueDate(),
       ticket.getVersion(),
-      ticket.isVisibleToMember()
+      ticket.isVisibleToMember(),
+      sprint != null ? sprint.getId() : null,
+      sprint != null ? sprint.getTitle() : null
     );
   }
 

@@ -12,6 +12,11 @@ public interface SprintRepository extends JpaRepository<Sprint, UUID> {
 
   Optional<Sprint> findByIdAndProjectId(UUID id, UUID projectId);
 
+  Optional<Sprint> findByProjectCodePrefixAndStatus(
+    String codePrefix,
+    SprintStatus status
+  );
+
   boolean existsByProjectIdAndTitleIgnoreCase(UUID projectId, String title);
 
   boolean existsByProjectIdAndTitleIgnoreCaseAndIdNot(

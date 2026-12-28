@@ -3,6 +3,7 @@ package com.github.harisherdiansyah.taskflowapi.ticket;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ConflictException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
@@ -22,12 +24,17 @@ import com.github.harisherdiansyah.taskflowapi.project.ProjectMemberRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectStatus;
+import com.github.harisherdiansyah.taskflowapi.project.Sprint;
+import com.github.harisherdiansyah.taskflowapi.project.SprintRepository;
+import com.github.harisherdiansyah.taskflowapi.project.SprintStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketsPageResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketListItemResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketsBoardResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketsPageResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.UpdateTicketRequest;
 import com.github.harisherdiansyah.taskflowapi.user.User;
@@ -59,6 +66,9 @@ class TicketServiceTest {
   private ProjectRepository projectRepository;
 
   @Mock
+  private SprintRepository sprintRepository;
+
+  @Mock
   private TicketRepository ticketRepository;
 
   @Mock
@@ -82,6 +92,7 @@ class TicketServiceTest {
     service = new TicketService(
       projectMemberRepository,
       projectRepository,
+      sprintRepository,
       ticketRepository,
       ticketStatusRepository,
       eventPublisher
@@ -145,12 +156,23 @@ class TicketServiceTest {
   }
 
   @Test
-  void getProjectTickets_groupsTicketsByStatusName() {
+  void getProjectTickets_groupsActiveSprintTicketsByStatusName() {
     List<BoardStatusResponse> statuses = List.of(
       new BoardStatusResponse(todoStatus.getId(), "TODO", 0, "#64748B", false),
       new BoardStatusResponse(doneStatus.getId(), "DONE", 2, "#0D9488", true)
     );
-    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC).plusDays(3);
+    OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+    Sprint activeSprint = Sprint.builder()
+      .id(UUID.randomUUID())
+      .project(project)
+      .title("Sprint 1")
+      .description("Current work")
+      .status(SprintStatus.active)
+      .startDate(now.minusDays(2))
+      .endDate(now.plusDays(12))
+      .build();
+
+    OffsetDateTime dueDate = now.plusDays(3);
     List<ProjectTicketResponse> tickets = List.of(
       new ProjectTicketResponse(
         UUID.randomUUID(),
@@ -178,8 +200,15 @@ class TicketServiceTest {
 
     when(ticketRepository.findBoardStatuses("TF")).thenReturn(statuses);
     when(
+      sprintRepository.findByProjectCodePrefixAndStatus(
+        "TF",
+        SprintStatus.active
+      )
+    ).thenReturn(Optional.of(activeSprint));
+    when(
       ticketRepository.findProjectTickets(
         eq("TF"),
+        eq(activeSprint.getId()),
         eq(reporterUser.getId()),
         eq(List.of(ProjectRole.admin, ProjectRole.maintainer))
       )
@@ -191,9 +220,92 @@ class TicketServiceTest {
     );
 
     assertEquals(2, result.workflows().size());
+    assertNotNull(result.activeSprint());
+    assertEquals(activeSprint.getId(), result.activeSprint().id());
+    assertEquals("Sprint 1", result.activeSprint().title());
     assertEquals(1, result.tickets().get("TODO").size());
     assertEquals("TF-1", result.tickets().get("TODO").getFirst().code());
     assertEquals(1, result.tickets().get("DONE").size());
+  }
+
+  @Test
+  void getProjectTickets_returnsEmptyMapWhenNoActiveSprint() {
+    List<BoardStatusResponse> statuses = List.of(
+      new BoardStatusResponse(todoStatus.getId(), "TODO", 0, "#64748B", false)
+    );
+    when(ticketRepository.findBoardStatuses("TF")).thenReturn(statuses);
+    when(
+      sprintRepository.findByProjectCodePrefixAndStatus(
+        "TF",
+        SprintStatus.active
+      )
+    ).thenReturn(Optional.empty());
+
+    ProjectTicketsBoardResponse result = service.getProjectTickets(
+      "TF",
+      reporterUser.getId()
+    );
+
+    assertEquals(1, result.workflows().size());
+    assertTrue(result.tickets().isEmpty());
+    assertNull(result.activeSprint());
+    verify(ticketRepository, never()).findProjectTickets(
+      any(),
+      any(),
+      any(),
+      any()
+    );
+  }
+
+  @Test
+  void getProjectTicketList_returnsMappedPaginatedResponse() {
+    OffsetDateTime dueDate = OffsetDateTime.now(ZoneOffset.UTC).plusDays(3);
+    List<ProjectTicketListItemResponse> items = List.of(
+      new ProjectTicketListItemResponse(
+        UUID.randomUUID(),
+        null,
+        "TF-5",
+        "Backlog item",
+        "TODO",
+        TicketPriority.medium,
+        "John Member",
+        "Jane Admin",
+        dueDate,
+        true
+      )
+    );
+    PageRequest pageable = PageRequest.of(0, 10);
+    Page<ProjectTicketListItemResponse> pageResult = new PageImpl<>(
+      items,
+      pageable,
+      1
+    );
+
+    when(
+      ticketRepository.findProjectTicketList(
+        "TF",
+        reporterUser.getId(),
+        List.of(ProjectRole.admin, ProjectRole.maintainer),
+        pageable
+      )
+    ).thenReturn(pageResult);
+
+    ProjectTicketsPageResponse response = service.getProjectTicketList(
+      "TF",
+      reporterUser.getId(),
+      0,
+      10
+    );
+
+    assertEquals(1, response.items().size());
+    assertNull(response.items().getFirst().sprint());
+    assertEquals("TF-5", response.items().getFirst().code());
+    assertEquals(0, response.page());
+    assertEquals(10, response.size());
+    assertEquals(1L, response.totalItems());
+    assertEquals(1, response.totalPages());
+    assertFalse(response.hasNext());
+    assertFalse(response.hasPrevious());
   }
 
   @Test
@@ -204,7 +316,8 @@ class TicketServiceTest {
       "  Implement endpoints  ",
       assigneeUser.getId(),
       TicketPriority.high,
-      dueDate
+      dueDate,
+      null
     );
 
     when(projectRepository.findByCodePrefix("TF")).thenReturn(
@@ -273,7 +386,8 @@ class TicketServiceTest {
       "Details",
       reporterUser.getId(),
       TicketPriority.medium,
-      dueDate
+      dueDate,
+      null
     );
 
     when(projectRepository.findByCodePrefix("TF")).thenReturn(
@@ -308,7 +422,8 @@ class TicketServiceTest {
       "Details",
       strangerId,
       TicketPriority.medium,
-      OffsetDateTime.now(ZoneOffset.UTC).plusDays(2)
+      OffsetDateTime.now(ZoneOffset.UTC).plusDays(2),
+      null
     );
 
     when(projectRepository.findByCodePrefix("TF")).thenReturn(
@@ -362,7 +477,18 @@ class TicketServiceTest {
       service.updateTicket(
         "TF-1",
         assigneeUser.getId(),
-        new UpdateTicketRequest("New", null, null, null, null, null, null, 0)
+        new UpdateTicketRequest(
+          "New",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0
+        )
       )
     );
 
@@ -393,6 +519,8 @@ class TicketServiceTest {
         TicketPriority.critical,
         null,
         null,
+        null,
+        null,
         0
       )
     );
@@ -417,6 +545,8 @@ class TicketServiceTest {
           null,
           null,
           null,
+          null,
+          null,
           0
         )
       )
@@ -430,6 +560,8 @@ class TicketServiceTest {
         reporterUser.getId(),
         new UpdateTicketRequest(
           "Blocked",
+          null,
+          null,
           null,
           null,
           null,
@@ -490,6 +622,8 @@ class TicketServiceTest {
         null,
         null,
         null,
+        null,
+        null,
         0
       )
     );
@@ -513,6 +647,8 @@ class TicketServiceTest {
         null,
         null,
         null,
+        null,
+        null,
         1
       )
     );
@@ -526,6 +662,8 @@ class TicketServiceTest {
         null,
         null,
         reporterUser.getId(),
+        null,
+        null,
         null,
         null,
         null,
@@ -543,6 +681,8 @@ class TicketServiceTest {
         null,
         null,
         assigneeUser.getId(),
+        null,
+        null,
         null,
         null,
         null,
@@ -623,7 +763,18 @@ class TicketServiceTest {
       service.updateTicket(
         "TF-1",
         assigneeUser.getId(),
-        new UpdateTicketRequest(null, null, null, null, null, null, false, 0)
+        new UpdateTicketRequest(
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          false,
+          null,
+          null,
+          0
+        )
       )
     );
     verify(ticketRepository, never()).saveAndFlush(any());
@@ -643,15 +794,171 @@ class TicketServiceTest {
     TicketInfoResponse hidden = service.updateTicket(
       "TF-1",
       reporterUser.getId(),
-      new UpdateTicketRequest(null, null, null, null, null, null, false, 0)
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        false,
+        null,
+        null,
+        0
+      )
     );
     assertFalse(hidden.isVisibleToMember());
 
     TicketInfoResponse restored = service.updateTicket(
       "TF-1",
       reporterUser.getId(),
-      new UpdateTicketRequest(null, null, null, null, null, null, true, 1)
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        null,
+        null,
+        1
+      )
     );
     assertTrue(restored.isVisibleToMember());
+  }
+
+  @Test
+  void sprintAssignment_allowsPlannedAndActiveRejectsCompletedAndSupportsClearing() {
+    Sprint plannedSprint = Sprint.builder()
+      .id(UUID.randomUUID())
+      .project(project)
+      .title("Sprint 2")
+      .status(SprintStatus.planned)
+      .startDate(OffsetDateTime.now(ZoneOffset.UTC).plusDays(7))
+      .endDate(OffsetDateTime.now(ZoneOffset.UTC).plusDays(21))
+      .build();
+    Sprint completedSprint = Sprint.builder()
+      .id(UUID.randomUUID())
+      .project(project)
+      .title("Sprint 0")
+      .status(SprintStatus.completed)
+      .startDate(OffsetDateTime.now(ZoneOffset.UTC).minusDays(14))
+      .endDate(OffsetDateTime.now(ZoneOffset.UTC).minusDays(1))
+      .build();
+
+    Ticket ticket = Ticket.builder()
+      .id(UUID.randomUUID())
+      .code("TF-10")
+      .title("Sprint ticket")
+      .description("Details")
+      .priority(TicketPriority.medium)
+      .dueDate(OffsetDateTime.now(ZoneOffset.UTC).plusDays(5))
+      .isVisibleToMember(true)
+      .project(project)
+      .ticketStatus(todoStatus)
+      .reporter(reporterMember)
+      .assignee(assigneeMember)
+      .version(0)
+      .build();
+
+    when(ticketRepository.findByCode("TF-10")).thenReturn(Optional.of(ticket));
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        assigneeUser.getId()
+      )
+    ).thenReturn(Optional.of(assigneeMember));
+    when(
+      sprintRepository.findByIdAndProjectId(plannedSprint.getId(), projectId)
+    ).thenReturn(Optional.of(plannedSprint));
+    when(
+      sprintRepository.findByIdAndProjectId(completedSprint.getId(), projectId)
+    ).thenReturn(Optional.of(completedSprint));
+    when(ticketRepository.saveAndFlush(any(Ticket.class))).thenAnswer(inv -> {
+      Ticket t = inv.getArgument(0);
+      t.setVersion(t.getVersion() + 1);
+      return t;
+    });
+
+    // Reject completed sprint
+    assertThrows(BadRequestException.class, () ->
+      service.updateTicket(
+        "TF-10",
+        assigneeUser.getId(),
+        new UpdateTicketRequest(
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          completedSprint.getId(),
+          null,
+          0
+        )
+      )
+    );
+
+    // Reject conflicting sprintId + clearSprint=true
+    assertThrows(BadRequestException.class, () ->
+      service.updateTicket(
+        "TF-10",
+        assigneeUser.getId(),
+        new UpdateTicketRequest(
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          plannedSprint.getId(),
+          true,
+          0
+        )
+      )
+    );
+
+    // Member can assign ticket to planned sprint
+    TicketInfoResponse assigned = service.updateTicket(
+      "TF-10",
+      assigneeUser.getId(),
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        plannedSprint.getId(),
+        null,
+        0
+      )
+    );
+    assertEquals(plannedSprint.getId(), assigned.sprintId());
+    assertEquals("Sprint 2", assigned.sprintTitle());
+
+    // Member can move ticket back to backlog
+    TicketInfoResponse cleared = service.updateTicket(
+      "TF-10",
+      assigneeUser.getId(),
+      new UpdateTicketRequest(
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        true,
+        1
+      )
+    );
+    assertNull(cleared.sprintId());
+    assertNull(cleared.sprintTitle());
   }
 }

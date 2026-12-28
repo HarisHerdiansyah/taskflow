@@ -21,5 +21,7 @@ public record TicketInfoResponse(
   @NotNull TicketPriority priority,
   @NotNull OffsetDateTime dueDate,
   @NotNull int version,
-  @NotNull Boolean isVisibleToMember
+  @NotNull Boolean isVisibleToMember,
+  UUID sprintId,
+  String sprintTitle
 ) {}

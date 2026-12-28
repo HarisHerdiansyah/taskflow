@@ -439,6 +439,7 @@ export const zProjectTicketListItemResponse = z.object({
     code: z.string(),
     title: z.string(),
     status: z.string(),
+    statusColorHex: z.string(),
     priority: z.enum([
         'low',
         'medium',

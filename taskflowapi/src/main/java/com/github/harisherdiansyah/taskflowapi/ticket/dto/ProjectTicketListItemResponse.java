@@ -12,6 +12,7 @@ public record ProjectTicketListItemResponse(
   @NotNull String code,
   @NotNull String title,
   @NotNull String status,
+  @NotNull String statusColorHex,
   @NotNull TicketPriority priority,
   String assignee,
   String reporter,

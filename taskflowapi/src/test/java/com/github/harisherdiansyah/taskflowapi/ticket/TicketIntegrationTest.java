@@ -1184,6 +1184,7 @@ class TicketIntegrationTest {
       .andExpect(jsonPath("$.data.items[0].code").value("SEG1-3"))
       .andExpect(jsonPath("$.data.items[0].sprint").value("Sprint 1"))
       .andExpect(jsonPath("$.data.items[0].status").value("TODO"))
+      .andExpect(jsonPath("$.data.items[0].statusColorHex").isNotEmpty())
       .andExpect(jsonPath("$.data.items[0].assignee").value("Seg Member"))
       .andExpect(jsonPath("$.data.items[0].reporter").value("Seg Admin"))
       .andExpect(jsonPath("$.data.items[1].code").value("SEG1-2"))

@@ -111,6 +111,7 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
           t.code,
           t.title,
           ts.name,
+          ts.colorHex,
           t.priority,
           CASE
             WHEN uAssignee.id IS NOT NULL

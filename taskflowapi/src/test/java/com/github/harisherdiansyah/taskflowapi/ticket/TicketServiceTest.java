@@ -267,6 +267,7 @@ class TicketServiceTest {
         "TF-5",
         "Backlog item",
         "TODO",
+        "#64748B",
         TicketPriority.medium,
         "John Member",
         "Jane Admin",

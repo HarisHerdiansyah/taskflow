@@ -429,6 +429,7 @@ export type ProjectTicketListItemResponse = {
     code: string;
     title: string;
     status: string;
+    statusColorHex: string;
     priority: 'low' | 'medium' | 'high' | 'critical';
     assignee?: string;
     reporter?: string;

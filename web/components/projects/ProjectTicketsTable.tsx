@@ -182,7 +182,12 @@ export default function ProjectTicketsTable({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{ticket.status}</Badge>
+                        <Badge
+                          className="border-transparent text-white"
+                          style={{ backgroundColor: ticket.statusColorHex }}
+                        >
+                          {ticket.status}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">

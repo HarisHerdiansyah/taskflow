@@ -17,6 +17,7 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateRespo
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.TicketRepository;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
@@ -41,6 +42,9 @@ class ProjectServiceTest {
   private ProjectMemberRepository projectMemberRepo;
 
   @Mock
+  private TicketRepository ticketRepo;
+
+  @Mock
   private EntityManager entityManager;
 
   @Mock
@@ -53,6 +57,7 @@ class ProjectServiceTest {
     projectService = new ProjectService(
       projectRepo,
       projectMemberRepo,
+      ticketRepo,
       entityManager,
       eventPublisher
     );
@@ -316,13 +321,19 @@ class ProjectServiceTest {
     assertThrows(BadRequestException.class, () ->
       projectService.leaveProject("TFC", adminId)
     );
-    verify(projectMemberRepo, never()).delete(adminMember);
+    verify(projectMemberRepo, never()).deleteById(adminMember.getId());
 
     projectService.leaveProject("TFC", maintainerId);
-    verify(projectMemberRepo).delete(maintainerMember);
+    verify(ticketRepo).unassignTicketsByAssigneeMemberId(
+      maintainerMember.getId()
+    );
+    verify(ticketRepo).clearReporterByMemberId(maintainerMember.getId());
+    verify(projectMemberRepo).deleteById(maintainerMember.getId());
 
     projectService.leaveProject("TFC", memberId);
-    verify(projectMemberRepo).delete(regularMember);
+    verify(ticketRepo).unassignTicketsByAssigneeMemberId(regularMember.getId());
+    verify(ticketRepo).clearReporterByMemberId(regularMember.getId());
+    verify(projectMemberRepo).deleteById(regularMember.getId());
   }
 
   @Test
@@ -508,10 +519,14 @@ class ProjectServiceTest {
     ).thenReturn(Optional.of(regularMember));
 
     projectService.kickMember("TFC", maintainerId, memberId);
-    verify(projectMemberRepo).delete(regularMember);
+    verify(ticketRepo).unassignTicketsByAssigneeMemberId(regularMember.getId());
+    verify(ticketRepo).clearReporterByMemberId(regularMember.getId());
+    verify(projectMemberRepo).deleteById(regularMember.getId());
 
     projectService.kickMember("TFC", adminId, maintainerId);
-    verify(projectMemberRepo).delete(maintainer);
+    verify(ticketRepo).unassignTicketsByAssigneeMemberId(maintainer.getId());
+    verify(ticketRepo).clearReporterByMemberId(maintainer.getId());
+    verify(projectMemberRepo).deleteById(maintainer.getId());
   }
 
   @Test
@@ -583,6 +598,7 @@ class ProjectServiceTest {
     assertThrows(ForbiddenException.class, () ->
       projectService.kickMember("TFC", maintainerAId, maintainerBId)
     );
-    verify(projectMemberRepo, never()).delete(any());
+    verify(projectMemberRepo, never()).deleteById(any());
+    verify(ticketRepo, never()).unassignTicketsByAssigneeMemberId(any());
   }
 }

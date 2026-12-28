@@ -14,7 +14,7 @@ interface TicketPageContentProps {
   ticketCode: string;
 }
 
-/** Fetches ticket info by code and renders the detail, sidebar, and comments layout. */
+/** Fetches ticket info by code and renders the detail and sidebar layout. */
 export default function TicketPageContent({
   ticketCode,
 }: TicketPageContentProps) {
@@ -72,7 +72,6 @@ export default function TicketPageContent({
           readOnly={isArchived}
         />
         <TicketSidebar ticket={ticket} readOnly={isArchived} />
-        {/*<TicketComment comments={[]} />*/}
       </div>
     </div>
   );

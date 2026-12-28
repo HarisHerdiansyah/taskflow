@@ -36,6 +36,18 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
   @Query("UPDATE Ticket t SET t.sprint = null WHERE t.sprint.id = :sprintId")
   int clearSprintFromTickets(@Param("sprintId") UUID sprintId);
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+    "UPDATE Ticket t SET t.assignee = null, t.assignedAt = null WHERE t.assignee.id = :memberId"
+  )
+  int unassignTicketsByAssigneeMemberId(@Param("memberId") UUID memberId);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+    "UPDATE Ticket t SET t.reporter = null WHERE t.reporter.id = :memberId"
+  )
+  int clearReporterByMemberId(@Param("memberId") UUID memberId);
+
   /** Atomically increments and returns the project's next ticket counter value. */
   @Query(
     value = """

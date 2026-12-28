@@ -21,11 +21,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiClient } from "@/lib/api/client";
 import { handleApiFormError, isApiConflictError } from "@/lib/api/errors";
 import {
   getMyActiveTicketsQueryKey,
+  getProjectTicketListQueryKey,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
   updateTicketMutation,
@@ -44,21 +44,11 @@ const ticketDetailFormSchema = z.object({
 
 type TicketDetailFormValues = z.infer<typeof ticketDetailFormSchema>;
 
-type HistoryEntry = {
-  id: string;
-  user: string;
-  action: string;
-  oldValue: string;
-  newValue: string;
-  createdAt: string;
-};
-
 interface TicketDetailProps {
   code: string;
   projectCodePrefix: string;
   title: string;
   description: string;
-  history?: HistoryEntry[];
   version: number;
   isVisibleToMember: boolean;
   readOnly?: boolean;
@@ -69,13 +59,11 @@ export default function TicketDetail({
   projectCodePrefix,
   title,
   description,
-  history = [],
   version,
   isVisibleToMember,
   readOnly = false,
 }: TicketDetailProps) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("details");
   const [onEdit, setOnEdit] = useState(false);
 
   const form = useForm<TicketDetailFormValues>({
@@ -112,6 +100,12 @@ export default function TicketDetail({
           }),
         }),
         queryClient.invalidateQueries({
+          queryKey: getProjectTicketListQueryKey({
+            client: apiClient,
+            path: { codePrefix: projectCodePrefix },
+          }),
+        }),
+        queryClient.invalidateQueries({
           queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
         }),
       ]);
@@ -139,6 +133,12 @@ export default function TicketDetail({
               path: { codePrefix: projectCodePrefix },
             }),
           }),
+          queryClient.invalidateQueries({
+            queryKey: getProjectTicketListQueryKey({
+              client: apiClient,
+              path: { codePrefix: projectCodePrefix },
+            }),
+          }),
         ]);
         setOnEdit(false);
       }
@@ -148,7 +148,6 @@ export default function TicketDetail({
   function handleStartEdit() {
     if (readOnly) return;
     form.reset({ title, description });
-    setActiveTab("details");
     setOnEdit(true);
   }
 
@@ -179,153 +178,123 @@ export default function TicketDetail({
 
   return (
     <Card className="col-span-2">
-      <CardContent className="space-y-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <div className="flex items-center justify-between">
-            <TabsList>
-              <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
-            </TabsList>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Details
+          </span>
 
-            {activeTab === "details" && !readOnly && (
-              <div className="flex items-center gap-2">
-                {onEdit ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={updateMutate.isPending}
-                      onClick={handleCancel}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      form={FORM_ID}
-                      size="sm"
-                      disabled={
-                        !form.formState.isDirty || updateMutate.isPending
-                      }
-                    >
-                      {updateMutate.isPending ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        "Save Changes"
-                      )}
-                    </Button>
-                  </>
-                ) : (
+          {!readOnly && (
+            <div className="flex items-center gap-2">
+              {onEdit ? (
+                <>
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    onClick={handleStartEdit}
+                    variant="secondary"
+                    disabled={updateMutate.isPending}
+                    onClick={handleCancel}
                   >
-                    <Pencil />
-                    <span>Edit</span>
+                    Cancel
                   </Button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <TabsContent value="details" className="space-y-4 pt-4">
-            {onEdit ? (
-              <Form {...form}>
-                <form
-                  id={FORM_ID}
-                  onSubmit={form.handleSubmit(onSubmit)}
-                  className="space-y-4"
+                  <Button
+                    type="submit"
+                    form={FORM_ID}
+                    size="sm"
+                    disabled={
+                      !form.formState.isDirty || updateMutate.isPending
+                    }
+                  >
+                    {updateMutate.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Save Changes"
+                    )}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleStartEdit}
                 >
-                  <FormField
-                    control={form.control}
-                    name="title"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Title ({code})</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Enter ticket title"
-                            disabled={updateMutate.isPending}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <Pencil />
+                  <span>Edit</span>
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
 
-                  <FormField
-                    control={form.control}
-                    name="description"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Description</FormLabel>
-                        <FormControl>
-                          <RichTextEditor
-                            placeholder="Describe the ticket in detail"
-                            value={field.value}
-                            onChange={field.onChange}
-                            onBlur={field.onBlur}
-                            disabled={updateMutate.isPending}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </form>
-              </Form>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-2xl font-semibold">
-                    [{code}] {title}
-                  </h2>
-                  {!isVisibleToMember && (
-                    <Badge variant="secondary" className="gap-1 text-xs">
-                      <EyeOff className="h-3 w-3" />
-                      Hidden from members
-                    </Badge>
-                  )}
-                </div>
+        {onEdit ? (
+          <Form {...form}>
+            <form
+              id={FORM_ID}
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="space-y-4"
+            >
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Title ({code})</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter ticket title"
+                        disabled={updateMutate.isPending}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-                <div className="tiptap text-sm">
-                  <ReactMarkdown>{description}</ReactMarkdown>
-                </div>
-              </>
-            )}
-          </TabsContent>
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <RichTextEditor
+                        placeholder="Describe the ticket in detail"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        disabled={updateMutate.isPending}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </form>
+          </Form>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-2xl font-semibold">
+                [{code}] {title}
+              </h2>
+              {!isVisibleToMember && (
+                <Badge variant="secondary" className="gap-1 text-xs">
+                  <EyeOff className="h-3 w-3" />
+                  Hidden from members
+                </Badge>
+              )}
+            </div>
 
-          <TabsContent value="history" className="space-y-4 pt-4">
-            <h2 className="text-2xl font-semibold">
-              [{code}] {title}
-            </h2>
-
-            {history.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No history yet.</p>
-            ) : (
-              <ul className="space-y-3">
-                {history.map((h) => (
-                  <li key={h.id} className="text-sm border-b pb-2">
-                    <span className="font-medium">{h.user}</span>{" "}
-                    <span className="text-muted-foreground">
-                      {h.action.toLowerCase().replaceAll("_", " ")}:
-                    </span>{" "}
-                    {h.oldValue} → {h.newValue}
-                    <div className="text-xs text-muted-foreground">
-                      {new Date(h.createdAt).toLocaleString()}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </TabsContent>
-        </Tabs>
+            <div className="tiptap text-sm">
+              <ReactMarkdown>{description}</ReactMarkdown>
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );

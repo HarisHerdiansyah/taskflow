@@ -17,6 +17,7 @@ import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectAggregateRespo
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.ProjectMemberResponse;
 import com.github.harisherdiansyah.taskflowapi.project.dto.UpdateProjectRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.TicketRepository;
 import com.github.harisherdiansyah.taskflowapi.user.User;
 
 import jakarta.persistence.EntityManager;
@@ -31,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 public class ProjectService {
   private final ProjectRepository projectRepo;
   private final ProjectMemberRepository projectMemberRepo;
+  private final TicketRepository ticketRepo;
   private final EntityManager entityManager;
   private final ApplicationEventPublisher eventPublisher;
 
@@ -155,7 +157,7 @@ public class ProjectService {
       throw new BadRequestException("Project admin must transfer ownership before leaving the project.");
     }
 
-    projectMemberRepo.delete(membership);
+    removeMembership(membership);
   }
 
   /**
@@ -247,10 +249,14 @@ public class ProjectService {
       throw new ForbiddenException("Maintainers can only kick regular members.");
     }
 
-    // TODO(ticket): tickets.reporter_id and tickets.assignee_id now reference
-    // project_members(id) with ON DELETE SET NULL at the DB level; optionally
-    // clear assigned_at for unassigned project tickets when the ticket module is built.
-    projectMemberRepo.delete(targetMembership);
+    removeMembership(targetMembership);
+  }
+
+  private void removeMembership(ProjectMember membership) {
+    UUID membershipId = membership.getId();
+    ticketRepo.unassignTicketsByAssigneeMemberId(membershipId);
+    ticketRepo.clearReporterByMemberId(membershipId);
+    projectMemberRepo.deleteById(membershipId);
   }
 
   /**

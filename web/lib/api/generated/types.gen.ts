@@ -123,6 +123,7 @@ export type CreateTicketRequest = {
     assigneeId: string;
     priority: 'low' | 'medium' | 'high' | 'critical';
     dueDate: string;
+    sprintId?: string;
 };
 
 export type ApiResponseTicketInfoResponse = {
@@ -153,6 +154,8 @@ export type TicketInfoResponse = {
     dueDate: string;
     version: number;
     isVisibleToMember: boolean;
+    sprintId?: string;
+    sprintTitle?: string;
 };
 
 export type KickMemberRequest = {
@@ -278,6 +281,8 @@ export type UpdateTicketRequest = {
     priority?: 'low' | 'medium' | 'high' | 'critical';
     dueDate?: string;
     isVisibleToMember?: boolean;
+    sprintId?: string;
+    clearSprint?: boolean;
     version: number;
 };
 
@@ -371,6 +376,13 @@ export type ApiResponseProjectTicketsBoardResponse = {
     timestamp: string;
 };
 
+export type BoardActiveSprintResponse = {
+    id: string;
+    title: string;
+    startDate: string;
+    endDate: string;
+};
+
 export type BoardStatusResponse = {
     id: string;
     status: string;
@@ -396,6 +408,42 @@ export type ProjectTicketsBoardResponse = {
     tickets: {
         [key: string]: Array<ProjectTicketResponse>;
     };
+    activeSprint?: BoardActiveSprintResponse;
+};
+
+export type ApiResponseProjectTicketsPageResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: ProjectTicketsPageResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type ProjectTicketListItemResponse = {
+    id: string;
+    sprint?: string;
+    code: string;
+    title: string;
+    status: string;
+    priority: 'low' | 'medium' | 'high' | 'critical';
+    assignee?: string;
+    reporter?: string;
+    dueDate: string;
+    isVisibleToMember: boolean;
+};
+
+export type ProjectTicketsPageResponse = {
+    items: Array<ProjectTicketListItemResponse>;
+    page: number;
+    size: number;
+    totalItems: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrevious: boolean;
 };
 
 export type ApiResponseListSprintResponse = {
@@ -1189,6 +1237,27 @@ export type GetMyActiveTicketsResponses = {
 };
 
 export type GetMyActiveTicketsResponse = GetMyActiveTicketsResponses[keyof GetMyActiveTicketsResponses];
+
+export type GetProjectTicketListData = {
+    body?: never;
+    path: {
+        codePrefix: string;
+    };
+    query?: {
+        page?: number;
+        size?: number;
+    };
+    url: '/api/projects/{codePrefix}/tickets/list';
+};
+
+export type GetProjectTicketListResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseProjectTicketsPageResponse;
+};
+
+export type GetProjectTicketListResponse = GetProjectTicketListResponses[keyof GetProjectTicketListResponses];
 
 export type GetProjectMembersData = {
     body?: never;

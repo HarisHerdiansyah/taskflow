@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { format } from "date-fns";
 import { toast } from "sonner";
 import {
   DndContext,
@@ -15,8 +17,11 @@ import {
   Archive,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  CalendarClock,
   Loader2,
+  Settings,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type {
@@ -35,6 +40,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import {
   getMyActiveTicketsQueryKey,
+  getProjectTicketListQueryKey,
   getProjectTicketsOptions,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
@@ -75,6 +81,7 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
   const workflows = data?.data?.workflows ?? ([] as BoardStatusResponse[]);
   const ticketsByStatus =
     data?.data?.tickets ?? ({} as Record<string, ProjectTicketResponse[]>);
+  const activeSprint = data?.data?.activeSprint ?? null;
 
   const updateTicketMutate = useMutation({
     ...updateTicketMutation({ client: apiClient }),
@@ -168,6 +175,12 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
           queryKey: boardKey,
         }),
         queryClient.invalidateQueries({
+          queryKey: getProjectTicketListQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
+        }),
+        queryClient.invalidateQueries({
           queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
         }),
       ]);
@@ -246,17 +259,75 @@ export default function KanbanBoard({ codePrefix }: KanbanBoardProps) {
     );
   }
 
-  return (
-    <>
-      <div className="px-4 md:px-6 lg:px-12 pb-2 flex flex-wrap items-center justify-between gap-2">
+  if (!activeSprint) {
+    return (
+      <div className="px-4 md:px-6 lg:px-12 pb-10 space-y-3">
         {isArchived && (
-          <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+          <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 w-fit">
             <Archive className="h-3.5 w-3.5 shrink-0" />
             <span>
               This project is archived and currently in read-only mode.
             </span>
           </div>
         )}
+        <Card>
+          <CardContent className="py-12 flex flex-col items-center text-center gap-3">
+            <CalendarClock className="h-9 w-9 text-muted-foreground" />
+            <div className="space-y-1 max-w-md">
+              <h2 className="text-base font-semibold">No active sprint</h2>
+              <p className="text-sm text-muted-foreground">
+                The Kanban board displays tickets assigned to the active sprint.
+                Create or activate a sprint in Project Settings, or switch to
+                the All Tickets tab to view backlog items.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/projects/${codePrefix}/detail`}>
+                <Settings className="h-4 w-4" />
+                Manage Sprints
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const isSprintOverdue = new Date(activeSprint.endDate) < new Date();
+
+  return (
+    <>
+      <div className="px-4 md:px-6 lg:px-12 pb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1 text-xs">
+            <Badge
+              variant="secondary"
+              className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-transparent text-[11px]"
+            >
+              Active Sprint
+            </Badge>
+            <span className="font-medium text-foreground">
+              {activeSprint.title}
+            </span>
+            <span className="text-muted-foreground">
+              {format(new Date(activeSprint.startDate), "dd MMM")} –{" "}
+              {format(new Date(activeSprint.endDate), "dd MMM yyyy")}
+            </span>
+            {isSprintOverdue && (
+              <Badge variant="destructive" className="text-[10px]">
+                Overdue
+              </Badge>
+            )}
+          </div>
+          {isArchived && (
+            <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              <Archive className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                This project is archived and currently in read-only mode.
+              </span>
+            </div>
+          )}
+        </div>
         <Button
           type="button"
           variant="outline"

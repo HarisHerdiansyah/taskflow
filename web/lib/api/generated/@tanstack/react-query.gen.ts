@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acceptInvitation, archiveProject, cancelProjectInvitation, changePassword, createProject, createSprint, createTicket, createTicketStatus, declineInvitation, deleteSprint, deleteTicketStatus, forgotPassword, getActiveSessions, getCurrentUserProfile, getInvitationInfo, getMyActiveTickets, getProjectInfo, getProjectInvitations, getProjectList, getProjectMembers, getProjectSprints, getProjectTickets, getTicketDetail, getTicketStatuses, health, inviteProjectMember, kickProjectMember, leaveProject, login, logout, type Options, refresh, register, reorderTicketStatuses, resendVerification, resetPassword, revokeAllSessions, revokeSession, transferAdmin, unarchiveProject, updateMemberRole, updateProfile, updateProject, updateSprint, updateTicket, updateTicketStatus, verifyEmail } from '../sdk.gen';
-import type { AcceptInvitationData, AcceptInvitationResponse2, ArchiveProjectData, ArchiveProjectResponse, CancelProjectInvitationData, CancelProjectInvitationResponse, ChangePasswordData, ChangePasswordResponse, CreateProjectData, CreateProjectResponse, CreateSprintData, CreateSprintResponse, CreateTicketData, CreateTicketResponse, CreateTicketStatusData, CreateTicketStatusResponse, DeclineInvitationData, DeclineInvitationResponse, DeleteSprintData, DeleteSprintResponse, DeleteTicketStatusData, DeleteTicketStatusResponse, ForgotPasswordData, ForgotPasswordResponse, GetActiveSessionsData, GetActiveSessionsResponse, GetCurrentUserProfileData, GetCurrentUserProfileResponse, GetInvitationInfoData, GetInvitationInfoResponse, GetMyActiveTicketsData, GetMyActiveTicketsResponse, GetProjectInfoData, GetProjectInfoResponse, GetProjectInvitationsData, GetProjectInvitationsResponse, GetProjectListData, GetProjectListResponse, GetProjectMembersData, GetProjectMembersResponse, GetProjectSprintsData, GetProjectSprintsResponse, GetProjectTicketsData, GetProjectTicketsResponse, GetTicketDetailData, GetTicketDetailResponse, GetTicketStatusesData, GetTicketStatusesResponse, HealthData, HealthResponse2, InviteProjectMemberData, InviteProjectMemberResponse, KickProjectMemberData, KickProjectMemberResponse, LeaveProjectData, LeaveProjectResponse, LoginData, LoginResponse2, LogoutData, LogoutResponse, RefreshData, RefreshResponse, RegisterData, RegisterResponse, ReorderTicketStatusesData, ReorderTicketStatusesResponse, ResendVerificationData, ResendVerificationResponse, ResetPasswordData, ResetPasswordResponse, RevokeAllSessionsData, RevokeAllSessionsResponse, RevokeSessionData, RevokeSessionResponse, TransferAdminData, TransferAdminResponse, UnarchiveProjectData, UnarchiveProjectResponse, UpdateMemberRoleData, UpdateMemberRoleResponse, UpdateProfileData, UpdateProfileResponse, UpdateProjectData, UpdateProjectResponse, UpdateSprintData, UpdateSprintResponse, UpdateTicketData, UpdateTicketResponse, UpdateTicketStatusData, UpdateTicketStatusResponse, VerifyEmailData, VerifyEmailResponse } from '../types.gen';
+import { acceptInvitation, archiveProject, cancelProjectInvitation, changePassword, createProject, createSprint, createTicket, createTicketStatus, declineInvitation, deleteSprint, deleteTicketStatus, forgotPassword, getActiveSessions, getCurrentUserProfile, getInvitationInfo, getMyActiveTickets, getProjectInfo, getProjectInvitations, getProjectList, getProjectMembers, getProjectSprints, getProjectTicketList, getProjectTickets, getTicketDetail, getTicketStatuses, health, inviteProjectMember, kickProjectMember, leaveProject, login, logout, type Options, refresh, register, reorderTicketStatuses, resendVerification, resetPassword, revokeAllSessions, revokeSession, transferAdmin, unarchiveProject, updateMemberRole, updateProfile, updateProject, updateSprint, updateTicket, updateTicketStatus, verifyEmail } from '../sdk.gen';
+import type { AcceptInvitationData, AcceptInvitationResponse2, ArchiveProjectData, ArchiveProjectResponse, CancelProjectInvitationData, CancelProjectInvitationResponse, ChangePasswordData, ChangePasswordResponse, CreateProjectData, CreateProjectResponse, CreateSprintData, CreateSprintResponse, CreateTicketData, CreateTicketResponse, CreateTicketStatusData, CreateTicketStatusResponse, DeclineInvitationData, DeclineInvitationResponse, DeleteSprintData, DeleteSprintResponse, DeleteTicketStatusData, DeleteTicketStatusResponse, ForgotPasswordData, ForgotPasswordResponse, GetActiveSessionsData, GetActiveSessionsResponse, GetCurrentUserProfileData, GetCurrentUserProfileResponse, GetInvitationInfoData, GetInvitationInfoResponse, GetMyActiveTicketsData, GetMyActiveTicketsResponse, GetProjectInfoData, GetProjectInfoResponse, GetProjectInvitationsData, GetProjectInvitationsResponse, GetProjectListData, GetProjectListResponse, GetProjectMembersData, GetProjectMembersResponse, GetProjectSprintsData, GetProjectSprintsResponse, GetProjectTicketListData, GetProjectTicketListResponse, GetProjectTicketsData, GetProjectTicketsResponse, GetTicketDetailData, GetTicketDetailResponse, GetTicketStatusesData, GetTicketStatusesResponse, HealthData, HealthResponse2, InviteProjectMemberData, InviteProjectMemberResponse, KickProjectMemberData, KickProjectMemberResponse, LeaveProjectData, LeaveProjectResponse, LoginData, LoginResponse2, LogoutData, LogoutResponse, RefreshData, RefreshResponse, RegisterData, RegisterResponse, ReorderTicketStatusesData, ReorderTicketStatusesResponse, ResendVerificationData, ResendVerificationResponse, ResetPasswordData, ResetPasswordResponse, RevokeAllSessionsData, RevokeAllSessionsResponse, RevokeSessionData, RevokeSessionResponse, TransferAdminData, TransferAdminResponse, UnarchiveProjectData, UnarchiveProjectResponse, UpdateMemberRoleData, UpdateMemberRoleResponse, UpdateProfileData, UpdateProfileResponse, UpdateProjectData, UpdateProjectResponse, UpdateSprintData, UpdateSprintResponse, UpdateTicketData, UpdateTicketResponse, UpdateTicketStatusData, UpdateTicketStatusResponse, VerifyEmailData, VerifyEmailResponse } from '../types.gen';
 
 export const reorderTicketStatusesMutation = (options?: Partial<Options<ReorderTicketStatusesData>>): UseMutationOptions<ReorderTicketStatusesResponse, DefaultError, Options<ReorderTicketStatusesData>> => {
     const mutationOptions: UseMutationOptions<ReorderTicketStatusesResponse, DefaultError, Options<ReorderTicketStatusesData>> = {
@@ -675,6 +675,48 @@ export const getMyActiveTicketsInfiniteOptions = (options?: Options<GetMyActiveT
             return data;
         },
         queryKey: getMyActiveTicketsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const getProjectTicketListQueryKey = (options: Options<GetProjectTicketListData>) => createQueryKey('getProjectTicketList', options);
+
+export const getProjectTicketListOptions = (options: Options<GetProjectTicketListData>) => queryOptions<GetProjectTicketListResponse, DefaultError, GetProjectTicketListResponse, ReturnType<typeof getProjectTicketListQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getProjectTicketList({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getProjectTicketListQueryKey(options)
+});
+
+export const getProjectTicketListInfiniteQueryKey = (options: Options<GetProjectTicketListData>): QueryKey<Options<GetProjectTicketListData>> => createQueryKey('getProjectTicketList', options, true);
+
+export const getProjectTicketListInfiniteOptions = (options: Options<GetProjectTicketListData>) => {
+    const opts = infiniteQueryOptions<GetProjectTicketListResponse, DefaultError, InfiniteData<GetProjectTicketListResponse>, QueryKey<Options<GetProjectTicketListData>>, number | Pick<QueryKey<Options<GetProjectTicketListData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<GetProjectTicketListData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    page: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await getProjectTicketList({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: getProjectTicketListInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
 };

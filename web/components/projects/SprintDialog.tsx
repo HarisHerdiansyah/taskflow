@@ -46,6 +46,8 @@ import type { SprintResponse } from "@/lib/api/generated";
 import {
   createSprintMutation,
   getProjectSprintsQueryKey,
+  getProjectTicketListQueryKey,
+  getProjectTicketsQueryKey,
   updateSprintMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { cn } from "@/lib/utils";
@@ -137,12 +139,26 @@ export default function SprintDialog({
   }, [open, sprint, hasActiveSprint, form]);
 
   const invalidateSprints = () =>
-    queryClient.invalidateQueries({
-      queryKey: getProjectSprintsQueryKey({
-        client: apiClient,
-        path: { codePrefix },
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: getProjectSprintsQueryKey({
+          client: apiClient,
+          path: { codePrefix },
+        }),
       }),
-    });
+      queryClient.invalidateQueries({
+        queryKey: getProjectTicketsQueryKey({
+          client: apiClient,
+          path: { codePrefix },
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getProjectTicketListQueryKey({
+          client: apiClient,
+          path: { codePrefix },
+        }),
+      }),
+    ]);
 
   const createMutate = useMutation({
     ...createSprintMutation({ client: apiClient }),

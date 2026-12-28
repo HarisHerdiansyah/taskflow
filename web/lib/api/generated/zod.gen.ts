@@ -128,7 +128,8 @@ export const zCreateTicketRequest = z.object({
         'high',
         'critical'
     ]),
-    dueDate: z.string().datetime()
+    dueDate: z.string().datetime(),
+    sprintId: z.string().uuid().optional()
 });
 
 export const zTicketInfoResponse = z.object({
@@ -151,7 +152,9 @@ export const zTicketInfoResponse = z.object({
     ]),
     dueDate: z.string().datetime(),
     version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    isVisibleToMember: z.boolean()
+    isVisibleToMember: z.boolean(),
+    sprintId: z.string().uuid().optional(),
+    sprintTitle: z.string().optional()
 });
 
 export const zApiResponseTicketInfoResponse = z.object({
@@ -290,6 +293,8 @@ export const zUpdateTicketRequest = z.object({
     ]).optional(),
     dueDate: z.string().datetime().optional(),
     isVisibleToMember: z.boolean().optional(),
+    sprintId: z.string().uuid().optional(),
+    clearSprint: z.boolean().optional(),
     version: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
@@ -380,6 +385,13 @@ export const zApiResponseListProjectAggregateResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zBoardActiveSprintResponse = z.object({
+    id: z.string().uuid(),
+    title: z.string(),
+    startDate: z.string().datetime(),
+    endDate: z.string().datetime()
+});
+
 export const zBoardStatusResponse = z.object({
     id: z.string().uuid(),
     status: z.string(),
@@ -407,7 +419,8 @@ export const zProjectTicketResponse = z.object({
 
 export const zProjectTicketsBoardResponse = z.object({
     workflows: z.array(zBoardStatusResponse),
-    tickets: z.record(z.array(zProjectTicketResponse))
+    tickets: z.record(z.array(zProjectTicketResponse)),
+    activeSprint: zBoardActiveSprintResponse.optional()
 });
 
 export const zApiResponseProjectTicketsBoardResponse = z.object({
@@ -415,6 +428,44 @@ export const zApiResponseProjectTicketsBoardResponse = z.object({
     status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
     message: z.string(),
     data: zProjectTicketsBoardResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zProjectTicketListItemResponse = z.object({
+    id: z.string().uuid(),
+    sprint: z.string().optional(),
+    code: z.string(),
+    title: z.string(),
+    status: z.string(),
+    priority: z.enum([
+        'low',
+        'medium',
+        'high',
+        'critical'
+    ]),
+    assignee: z.string().optional(),
+    reporter: z.string().optional(),
+    dueDate: z.string().datetime(),
+    isVisibleToMember: z.boolean()
+});
+
+export const zProjectTicketsPageResponse = z.object({
+    items: z.array(zProjectTicketListItemResponse),
+    page: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    size: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    totalItems: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    totalPages: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    hasNext: z.boolean(),
+    hasPrevious: z.boolean()
+});
+
+export const zApiResponseProjectTicketsPageResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zProjectTicketsPageResponse.optional(),
     errors: z.record(z.string()).optional(),
     path: z.string().optional(),
     timestamp: z.string().datetime()
@@ -852,6 +903,20 @@ export const zGetMyActiveTicketsQuery = z.object({
  * OK
  */
 export const zGetMyActiveTicketsResponse = zApiResponseMyTicketsPageResponse;
+
+export const zGetProjectTicketListPath = z.object({
+    codePrefix: z.string()
+});
+
+export const zGetProjectTicketListQuery = z.object({
+    page: z.number().int().gte(0).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0),
+    size: z.number().int().gte(1).lte(50).optional().default(10)
+});
+
+/**
+ * OK
+ */
+export const zGetProjectTicketListResponse = zApiResponseProjectTicketsPageResponse;
 
 export const zGetProjectMembersPath = z.object({
     codePrefix: z.string()

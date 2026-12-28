@@ -155,9 +155,7 @@ export default function ProjectSprints({ codePrefix }: ProjectSprintsProps) {
                   <TableHead className="w-[140px]">Start Date</TableHead>
                   <TableHead className="w-[140px]">End Date</TableHead>
                   {canManage && (
-                    <TableHead className="w-[110px] text-right">
-                      Actions
-                    </TableHead>
+                    <TableHead className="w-[110px]">Actions</TableHead>
                   )}
                 </TableRow>
               </TableHeader>

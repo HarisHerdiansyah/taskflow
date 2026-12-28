@@ -18,6 +18,8 @@ import type { SprintResponse } from "@/lib/api/generated";
 import {
   deleteSprintMutation,
   getProjectSprintsQueryKey,
+  getProjectTicketListQueryKey,
+  getProjectTicketsQueryKey,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 
 interface DeleteSprintDialogProps {
@@ -38,12 +40,26 @@ export default function DeleteSprintDialog({
   const deleteMutate = useMutation({
     ...deleteSprintMutation({ client: apiClient }),
     onSuccess: async (res) => {
-      await queryClient.invalidateQueries({
-        queryKey: getProjectSprintsQueryKey({
-          client: apiClient,
-          path: { codePrefix },
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getProjectSprintsQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
         }),
-      });
+        queryClient.invalidateQueries({
+          queryKey: getProjectTicketsQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getProjectTicketListQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
+        }),
+      ]);
       toast.success(res?.message ?? "Sprint deleted.");
       onOpenChange(false);
     },

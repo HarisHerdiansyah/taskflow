@@ -50,6 +50,8 @@ import {
   getMyActiveTicketsQueryKey,
   getProjectListQueryKey,
   getProjectMembersOptions,
+  getProjectSprintsOptions,
+  getProjectTicketListQueryKey,
   getProjectTicketsQueryKey,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient } from "@/lib/api/client";
@@ -59,6 +61,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { projectInfoQueryOptions } from "./queries";
 
+const BACKLOG_SPRINT_VALUE = "__backlog__";
+
 const ticketFormSchema = z.object({
   title: z
     .string()
@@ -67,6 +71,7 @@ const ticketFormSchema = z.object({
     .max(255, { message: "Title must not exceed 255 characters" }),
   description: z.string().trim().min(1, { message: "Description is required" }),
   assigneeId: z.string().min(1, { message: "Please select an assignee" }),
+  sprintId: z.string(),
   priority: z.enum(PRIORITY_OPTIONS, {
     required_error: "Please select a priority level",
   }),
@@ -99,12 +104,25 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
   });
   const members = membersRes?.data ?? [];
 
+  const { data: sprintsRes } = useQuery({
+    ...getProjectSprintsOptions({
+      client: apiClient,
+      path: { codePrefix },
+    }),
+    enabled: open,
+    staleTime: 5 * 60 * 1000,
+  });
+  const assignableSprints = (sprintsRes?.data ?? []).filter(
+    (s) => s.status === "active" || s.status === "planned",
+  );
+
   const form = useForm<TicketFormValues>({
     resolver: zodResolver(ticketFormSchema),
     defaultValues: {
       title: "",
       description: "",
       assigneeId: "",
+      sprintId: BACKLOG_SPRINT_VALUE,
       priority: "medium",
     },
   });
@@ -115,6 +133,12 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: getProjectTicketsQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getProjectTicketListQueryKey({
             client: apiClient,
             path: { codePrefix },
           }),
@@ -160,6 +184,10 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
         title: values.title,
         description: values.description,
         assigneeId: values.assigneeId,
+        sprintId:
+          values.sprintId === BACKLOG_SPRINT_VALUE
+            ? undefined
+            : values.sprintId,
         priority: values.priority,
         dueDate: endOfDay(values.dueDate).toISOString(),
       },
@@ -260,6 +288,42 @@ export default function TicketDialog({ codePrefix }: TicketDialogProps) {
                                 {member.userName}
                               </span>
                             </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </div>
+                </FormItem>
+              )}
+            />
+
+            {/* Sprint */}
+            <FormField
+              control={form.control}
+              name="sprintId"
+              render={({ field }) => (
+                <FormItem className="grid grid-cols-4 items-center gap-4">
+                  <FormLabel className="text-right">Sprint</FormLabel>
+                  <div className="col-span-3">
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Backlog (No Sprint)" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={BACKLOG_SPRINT_VALUE}>
+                          Backlog (No Sprint)
+                        </SelectItem>
+                        {assignableSprints.map((sprint) => (
+                          <SelectItem key={sprint.id} value={sprint.id}>
+                            <span className="flex items-center gap-2">
+                              <span>{sprint.title}</span>
+                              <span className="text-xs capitalize text-muted-foreground">
+                                ({sprint.status})
+                              </span>
+                            </span>
                           </SelectItem>
                         ))}
                       </SelectContent>

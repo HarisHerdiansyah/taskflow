@@ -1,6 +1,8 @@
 export { default as TicketCard } from "./TicketCard";
 export { default as TicketContainer } from "./TicketContainer";
 export { default as KanbanBoard } from "./KanbanBoard";
+export { default as ProjectBoardTabs } from "./ProjectBoardTabs";
+export { default as ProjectTicketsTable } from "./ProjectTicketsTable";
 export { default as TicketDialog } from "./TicketDialog";
 export { default as ProjectDetailForm } from "./ProjectDetailForm";
 export { default as ProjectInvitations } from "./ProjectInvitations";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { KanbanBoard, TicketDialog } from "@/components/projects";
+import { ProjectBoardTabs, TicketDialog } from "@/components/projects";
 
 export default async function ProjectsPage({
   params,
@@ -23,7 +23,7 @@ export default async function ProjectsPage({
           <TicketDialog codePrefix={projectId} />
         </div>
       </div>
-      <KanbanBoard codePrefix={projectId} />
+      <ProjectBoardTabs codePrefix={projectId} />
     </>
   );
 }

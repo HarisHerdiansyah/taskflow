@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import {
   ProjectDetailForm,
   ProjectMember,
@@ -15,6 +17,13 @@ export default async function ProjectDetail({
 
   return (
     <div className="px-4 md:px-6 lg:px-12 py-6">
+      <Link
+        href={`/projects/${codePrefix}`}
+        className="inline-flex items-center gap-2 mb-3 text-muted-foreground hover:underline"
+      >
+        <ChevronLeft className="h-5 w-5" />
+        <span>Back to Board</span>
+      </Link>
       <h1 className="text-3xl font-semibold">Project Detail</h1>
       <Tabs defaultValue="information" className="my-8">
         <TabsList>

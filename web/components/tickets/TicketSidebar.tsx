@@ -14,6 +14,8 @@ import {
   getMyActiveTicketsQueryKey,
   getProjectListQueryKey,
   getProjectMembersOptions,
+  getProjectSprintsOptions,
+  getProjectTicketListQueryKey,
   getProjectTicketsQueryKey,
   getTicketDetailQueryKey,
   getTicketStatusesOptions,
@@ -40,6 +42,12 @@ interface StatusOption {
   id: string;
   name: string;
   colorHex: string;
+}
+
+interface SprintOption {
+  id: string;
+  title: string;
+  status?: "planned" | "active" | "completed";
 }
 
 interface TicketSidebarProps {
@@ -69,6 +77,14 @@ export default function TicketSidebar({
 
   const { data: membersRes } = useQuery({
     ...getProjectMembersOptions({
+      client: apiClient,
+      path: { codePrefix },
+    }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: sprintsRes } = useQuery({
+    ...getProjectSprintsOptions({
       client: apiClient,
       path: { codePrefix },
     }),
@@ -115,6 +131,25 @@ export default function TicketSidebar({
       ? { userId: ticket.reporterId, userName: ticket.reporter }
       : null;
 
+  const allSprints = sprintsRes?.data ?? [];
+  const sprintOptions: Array<SprintOption | null> = [
+    null,
+    ...allSprints
+      .filter((s) => s.status === "active" || s.status === "planned")
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        status: s.status,
+      })),
+  ];
+
+  const selectedSprint: SprintOption | null = ticket.sprintId
+    ? (allSprints.find((s) => s.id === ticket.sprintId) ??
+      (ticket.sprintTitle
+        ? { id: ticket.sprintId, title: ticket.sprintTitle }
+        : null))
+    : null;
+
   const currentUser = getCurrentUser();
   const currentMember = membersRes?.data?.find(
     (m) => m.userId === currentUser?.userId,
@@ -143,6 +178,12 @@ export default function TicketSidebar({
           }),
         }),
         queryClient.invalidateQueries({
+          queryKey: getProjectTicketListQueryKey({
+            client: apiClient,
+            path: { codePrefix },
+          }),
+        }),
+        queryClient.invalidateQueries({
           queryKey: getMyActiveTicketsQueryKey({ client: apiClient }),
         }),
         queryClient.invalidateQueries({
@@ -163,6 +204,12 @@ export default function TicketSidebar({
           }),
           queryClient.invalidateQueries({
             queryKey: getProjectTicketsQueryKey({
+              client: apiClient,
+              path: { codePrefix },
+            }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: getProjectTicketListQueryKey({
               client: apiClient,
               path: { codePrefix },
             }),
@@ -209,6 +256,43 @@ export default function TicketSidebar({
                 <span className="text-sm">{option.name}</span>
               </>
             )}
+          />
+
+          <SidebarDropdownField
+            label="Sprint"
+            value={selectedSprint}
+            options={sprintOptions}
+            getOptionKey={(option) => option?.id ?? "backlog"}
+            disabled={controlsDisabled}
+            onSelect={(option) => {
+              if (!option) {
+                if (!ticket.sprintId) return;
+                onUpdate({
+                  clearSprint: true,
+                  version: ticket.version,
+                });
+                return;
+              }
+              if (option.id === ticket.sprintId) return;
+              onUpdate({
+                sprintId: option.id,
+                version: ticket.version,
+              });
+            }}
+            renderItem={(option) =>
+              option ? (
+                <span className="flex items-center gap-1.5 truncate">
+                  <span className="text-sm truncate">{option.title}</span>
+                  {option.status && (
+                    <span className="text-xs capitalize text-muted-foreground">
+                      ({option.status})
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-sm text-muted-foreground">Backlog</span>
+              )
+            }
           />
 
           <SidebarDropdownField

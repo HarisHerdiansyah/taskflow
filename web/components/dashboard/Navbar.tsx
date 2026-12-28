@@ -17,6 +17,7 @@ import { Kanban, LogOut, User } from "lucide-react";
 import { logoutMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { apiClient, clearAccessToken, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
+import NotificationPopover from "./NotificationPopover";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -55,38 +56,39 @@ export default function Navbar() {
           <span>Taskflow</span>
         </Link>
 
-        <div className="flex items-center gap-2 bg-white rounded-full">
-          <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className="rounded-full max-w-48"
-              >
-                <User className="h-5 w-5" color="black" />
-                <span>@{currentUser?.username}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link
-                  href="/profile"
-                  className="flex w-full cursor-pointer items-center"
+        <div className="flex items-center gap-2.5">
+          <NotificationPopover />
+
+          <div className="flex items-center bg-white rounded-full">
+            <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="rounded-full max-w-48">
+                  <User className="h-5 w-5" color="black" />
+                  <span className="truncate">@{currentUser?.username}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link
+                    href="/profile"
+                    className="flex w-full cursor-pointer items-center"
+                  >
+                    <User className="mr-2 h-4 w-4" />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  disabled={logoutMutate.isPending}
+                  className="flex cursor-pointer items-center text-destructive focus:text-destructive"
                 >
-                  <User className="mr-2 h-4 w-4" />
-                  Profile
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={handleLogout}
-                disabled={logoutMutate.isPending}
-                className="flex cursor-pointer items-center text-destructive focus:text-destructive"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Log out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
     </nav>

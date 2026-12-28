@@ -3,13 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import {
-  ChevronLeft,
-  ChevronRight,
-  EyeOff,
-  Loader2,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +20,7 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { getProjectTicketListOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { PRIORITY_META } from "@/lib/ticket-priority";
 import { cn } from "@/lib/utils";
+import ProjectTicketFilterPopover from "./ProjectTicketFilterPopover";
 
 const PAGE_SIZE = 10;
 
@@ -74,20 +69,7 @@ export default function ProjectTicketsTable({
           )}
         </div>
 
-        {/* TODO: Add search input and advanced filters (sprint, status, priority, assignee) */}
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs text-muted-foreground"
-            disabled
-            title="Search & advanced filters coming soon"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Filter (TODO)
-          </Button>
-        </div>
+        <ProjectTicketFilterPopover codePrefix={codePrefix} />
       </div>
 
       {isPending ? (

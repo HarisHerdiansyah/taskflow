@@ -14,3 +14,4 @@ export { default as DeleteMemberDialog } from "./DeleteMemberDialog";
 export { default as TransferAdminDialog } from "./TransferAdminDialog";
 export { default as LeaveProjectDialog } from "./LeaveProjectDialog";
 export { default as DeleteProjectDialog } from "./DeleteProjectDialog";
+export { default as ProjectTicketFilterPopover } from "./ProjectTicketFilterPopover";

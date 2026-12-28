@@ -31,6 +31,10 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     @Param("targetStatus") TicketStatus targetStatus
   );
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("UPDATE Ticket t SET t.sprint = null WHERE t.sprint.id = :sprintId")
+  int clearSprintFromTickets(@Param("sprintId") UUID sprintId);
+
   /** Atomically increments and returns the project's next ticket counter value. */
   @Query(
     value = """

@@ -2,6 +2,7 @@ package com.github.harisherdiansyah.taskflowapi.ticket;
 
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
+import com.github.harisherdiansyah.taskflowapi.project.Sprint;
 import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -37,7 +38,7 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = { "project", "ticketStatus", "reporter", "assignee" })
+@ToString(exclude = { "project", "ticketStatus", "sprint", "reporter", "assignee" })
 @Table(
   name = "tickets",
   uniqueConstraints = @UniqueConstraint(
@@ -58,6 +59,10 @@ public class Ticket {
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "ticket_status_id", nullable = false)
   private TicketStatus ticketStatus;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "sprint_id")
+  private Sprint sprint;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "reporter_id")

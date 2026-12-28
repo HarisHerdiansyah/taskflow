@@ -41,7 +41,7 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"creator", "members", "ticketStatuses", "tickets"})
+@ToString(exclude = {"creator", "members", "ticketStatuses", "sprints", "tickets"})
 @Table(name = "projects")
 public class Project {
 
@@ -79,6 +79,10 @@ public class Project {
   @Builder.Default
   @OneToMany(mappedBy = "project")
   private List<TicketStatus> ticketStatuses = new ArrayList<>();
+
+  @Builder.Default
+  @OneToMany(mappedBy = "project")
+  private List<Sprint> sprints = new ArrayList<>();
 
   @Builder.Default
   @OneToMany(mappedBy = "project")

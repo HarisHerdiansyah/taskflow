@@ -27,6 +27,8 @@ import com.github.harisherdiansyah.taskflowapi.project.ProjectStatus;
 import com.github.harisherdiansyah.taskflowapi.project.Sprint;
 import com.github.harisherdiansyah.taskflowapi.project.SprintRepository;
 import com.github.harisherdiansyah.taskflowapi.project.SprintStatus;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
@@ -75,6 +77,9 @@ class TicketServiceTest {
   private TicketStatusRepository ticketStatusRepository;
 
   @Mock
+  private CommentRepository commentRepository;
+
+  @Mock
   private ApplicationEventPublisher eventPublisher;
 
   private TicketService service;
@@ -95,6 +100,7 @@ class TicketServiceTest {
       sprintRepository,
       ticketRepository,
       ticketStatusRepository,
+      commentRepository,
       eventPublisher
     );
 
@@ -153,6 +159,91 @@ class TicketServiceTest {
       .colorHex("#0D9488")
       .isDone(true)
       .build();
+  }
+
+  @Test
+  void createTicketComment_savesTrimmedContentAndReturnsResponse() {
+    UUID ticketId = UUID.randomUUID();
+    UUID commentId = UUID.randomUUID();
+    OffsetDateTime updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    Ticket ticket = Ticket.builder()
+      .id(ticketId)
+      .code("TF-1")
+      .project(project)
+      .ticketStatus(todoStatus)
+      .title("Test ticket")
+      .priority(TicketPriority.medium)
+      .dueDate(updatedAt.plusDays(1))
+      .build();
+    when(ticketRepository.findByCode("TF-1")).thenReturn(Optional.of(ticket));
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        reporterUser.getId()
+      )
+    ).thenReturn(Optional.of(reporterMember));
+    when(commentRepository.saveAndFlush(any(Comment.class))).thenAnswer(invocation -> {
+      Comment comment = invocation.getArgument(0);
+      comment.setId(commentId);
+      comment.setUpdatedAt(updatedAt);
+      return comment;
+    });
+
+    CommentResponse response = service.createTicketComment(
+      "TF-1",
+      new CommentRequest("  Comment text  "),
+      reporterUser.getId()
+    );
+
+    assertEquals(commentId, response.id());
+    assertEquals("TF-1", response.ticketCode());
+    assertEquals(reporterUser.getId(), response.senderId());
+    assertEquals("Jane Admin", response.senderName());
+    assertEquals("Comment text", response.content());
+    assertFalse(response.isEdited());
+    assertEquals(updatedAt, response.updatedAt());
+  }
+
+  @Test
+  void updateTicketComment_rejectsNonAuthor() {
+    UUID ticketId = UUID.randomUUID();
+    UUID commentId = UUID.randomUUID();
+    Ticket ticket = Ticket.builder()
+      .id(ticketId)
+      .code("TF-1")
+      .project(project)
+      .ticketStatus(todoStatus)
+      .title("Test ticket")
+      .priority(TicketPriority.medium)
+      .dueDate(OffsetDateTime.now(ZoneOffset.UTC).plusDays(1))
+      .build();
+    Comment comment = Comment.builder()
+      .id(commentId)
+      .ticket(ticket)
+      .sender(reporterMember)
+      .content("Original text")
+      .build();
+    when(ticketRepository.findByCode("TF-1")).thenReturn(Optional.of(ticket));
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(
+        projectId,
+        assigneeUser.getId()
+      )
+    ).thenReturn(Optional.of(assigneeMember));
+    when(commentRepository.findByIdAndTicketId(commentId, ticketId))
+      .thenReturn(Optional.of(comment));
+
+    assertThrows(
+      ForbiddenException.class,
+      () ->
+        service.updateTicketComment(
+          "TF-1",
+          commentId,
+          new CommentRequest("Unauthorized edit"),
+          assigneeUser.getId()
+        )
+    );
+    verify(commentRepository, never()).saveAndFlush(any(Comment.class));
   }
 
   @Test

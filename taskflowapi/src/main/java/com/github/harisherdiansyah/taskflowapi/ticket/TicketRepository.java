@@ -7,6 +7,7 @@ import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketListItemResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.ProjectTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentResponse;
 import com.github.harisherdiansyah.taskflowapi.workflow.TicketStatus;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -289,5 +290,28 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     @Param("archivedStatus") ProjectStatus archivedStatus,
     @Param("privilegedRoles") List<ProjectRole> privilegedRoles,
     Pageable pageable
+  );
+
+  @Query(
+    """
+    SELECT new com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentResponse(
+      c.id,
+      t.code,
+      u.id,
+      COALESCE(CONCAT(u.firstName, ' ', u.lastName), 'Former member'),
+      c.content,
+      c.isEdited,
+      c.updatedAt
+    )
+    FROM Comment c
+    JOIN c.ticket t
+    LEFT JOIN c.sender s
+    LEFT JOIN s.user u
+    WHERE t.code = :ticketCode
+    ORDER BY c.createdAt ASC, c.id ASC
+    """
+  )
+  List<CommentResponse> findCommentsByTicketCode(
+    @Param("ticketCode") String ticketCode
   );
 }

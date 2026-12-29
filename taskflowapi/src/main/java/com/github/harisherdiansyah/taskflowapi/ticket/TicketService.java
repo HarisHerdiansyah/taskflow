@@ -15,6 +15,8 @@ import com.github.harisherdiansyah.taskflowapi.project.SprintRepository;
 import com.github.harisherdiansyah.taskflowapi.project.SprintStatus;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardActiveSprintResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.BoardStatusResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.CreateTicketRequest;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketsPageResponse;
@@ -60,6 +62,7 @@ public class TicketService {
   private final SprintRepository sprintRepository;
   private final TicketRepository ticketRepository;
   private final TicketStatusRepository ticketStatusRepository;
+  private final CommentRepository commentRepository;
   private final ApplicationEventPublisher eventPublisher;
 
   /** Returns project workflow columns, active sprint metadata, and visible active-sprint tickets grouped by status name. */
@@ -367,6 +370,112 @@ public class TicketService {
     Ticket saved = ticketRepository.saveAndFlush(ticket);
     publishAssignmentIfEligible(saved, reassignedTo, caller);
     return toTicketInfoResponse(saved);
+  }
+
+  @Transactional(readOnly = true)
+  public List<CommentResponse> getTicketComments(String ticketCode, UUID userId) {
+    Ticket ticket = requireTicket(ticketCode);
+    ProjectMember caller = requireTicketMember(ticket, userId);
+    requireTicketVisibleToMember(ticket, caller);
+    return ticketRepository.findCommentsByTicketCode(ticketCode);
+  }
+
+  @Transactional
+  public CommentResponse createTicketComment(
+    String ticketCode,
+    CommentRequest request,
+    UUID userId
+  ) {
+    Ticket ticket = requireTicket(ticketCode);
+    ProjectMember sender = requireTicketMember(ticket, userId);
+    requireTicketVisibleToMember(ticket, sender);
+    requireProjectActive(ticket.getProject());
+
+    Comment comment = Comment.builder()
+      .ticket(ticket)
+      .sender(sender)
+      .content(request.comment().trim())
+      .build();
+
+    return toCommentResponse(commentRepository.saveAndFlush(comment));
+  }
+
+  @Transactional
+  public CommentResponse updateTicketComment(
+    String ticketCode,
+    UUID commentId,
+    CommentRequest request,
+    UUID userId
+  ) {
+    Ticket ticket = requireTicket(ticketCode);
+    ProjectMember caller = requireTicketMember(ticket, userId);
+    requireTicketVisibleToMember(ticket, caller);
+    requireProjectActive(ticket.getProject());
+
+    Comment comment = commentRepository
+      .findByIdAndTicketId(commentId, ticket.getId())
+      .orElseThrow(() -> new DataNotFoundException("Comment not found."));
+
+    if (
+      comment.getSender() == null ||
+      !comment.getSender().getUser().getId().equals(userId)
+    ) {
+      throw new ForbiddenException("Only the comment author can edit it.");
+    }
+
+    comment.setContent(request.comment().trim());
+    comment.setEdited(true);
+    return toCommentResponse(commentRepository.saveAndFlush(comment));
+  }
+
+  private Ticket requireTicket(String ticketCode) {
+    return ticketRepository
+      .findByCode(ticketCode)
+      .orElseThrow(() -> new DataNotFoundException("Ticket not found."));
+  }
+
+  private ProjectMember requireTicketMember(Ticket ticket, UUID userId) {
+    return projectMemberRepository
+      .findByProjectIdAndUserId(ticket.getProject().getId(), userId)
+      .orElseThrow(() ->
+        new DataNotFoundException("Ticket not found or access denied.")
+      );
+  }
+
+  private void requireTicketVisibleToMember(
+    Ticket ticket,
+    ProjectMember member
+  ) {
+    if (
+      !ticket.isVisibleToMember() && member.getRole() == ProjectRole.member
+    ) {
+      throw new DataNotFoundException("Ticket not found or access denied.");
+    }
+  }
+
+  private void requireProjectActive(Project project) {
+    if (project.isArchived()) {
+      throw new ForbiddenException(
+        String.format(
+          "Project (%s) is archived and cannot be modified.",
+          project.getCodePrefix()
+        )
+      );
+    }
+  }
+
+  private CommentResponse toCommentResponse(Comment comment) {
+    ProjectMember sender = comment.getSender();
+    User senderUser = sender != null ? sender.getUser() : null;
+    return new CommentResponse(
+      comment.getId(),
+      comment.getTicket().getCode(),
+      senderUser != null ? senderUser.getId() : null,
+      senderUser != null ? formatFullName(senderUser) : "Former member",
+      comment.getContent(),
+      comment.isEdited(),
+      comment.getUpdatedAt()
+    );
   }
 
   private void publishAssignmentIfEligible(

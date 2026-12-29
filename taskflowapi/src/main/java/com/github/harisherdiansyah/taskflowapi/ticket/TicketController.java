@@ -2,12 +2,16 @@ package com.github.harisherdiansyah.taskflowapi.ticket;
 
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentRequest;
+import com.github.harisherdiansyah.taskflowapi.ticket.dto.CommentResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.MyTicketsPageResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
 import com.github.harisherdiansyah.taskflowapi.ticket.dto.UpdateTicketRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +20,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -79,6 +84,54 @@ public class TicketController {
     );
     return ResponseEntity.status(HttpStatus.OK).body(
       ApiResponse.success(HttpStatus.OK, "Ticket updated.", response)
+    );
+  }
+
+  @GetMapping("/{ticketCode}/comments")
+  public ResponseEntity<ApiResponse<List<CommentResponse>>> getTicketComments(
+    @PathVariable String ticketCode,
+    @AuthenticationPrincipal UserPrincipal userPrincipal
+  ) {
+    List<CommentResponse> comments = ticketService.getTicketComments(
+      ticketCode,
+      userPrincipal.getId()
+    );
+    return ResponseEntity.status(HttpStatus.OK).body(
+      ApiResponse.success(HttpStatus.OK, "Ticket comments retrieved.", comments)
+    );
+  }
+
+  @PostMapping("/{ticketCode}/comments")
+  public ResponseEntity<ApiResponse<CommentResponse>> createTicketComment(
+    @PathVariable String ticketCode,
+    @Valid @RequestBody CommentRequest request,
+    @AuthenticationPrincipal UserPrincipal userPrincipal
+  ) {
+    CommentResponse comment = ticketService.createTicketComment(
+      ticketCode,
+      request,
+      userPrincipal.getId()
+    );
+    return ResponseEntity.status(HttpStatus.CREATED).body(
+      ApiResponse.success(HttpStatus.CREATED, "Comment created.", comment)
+    );
+  }
+
+  @PatchMapping("/{ticketCode}/comments/{commentId}")
+  public ResponseEntity<ApiResponse<CommentResponse>> updateTicketComment(
+    @PathVariable String ticketCode,
+    @PathVariable UUID commentId,
+    @Valid @RequestBody CommentRequest request,
+    @AuthenticationPrincipal UserPrincipal userPrincipal
+  ) {
+    CommentResponse comment = ticketService.updateTicketComment(
+      ticketCode,
+      commentId,
+      request,
+      userPrincipal.getId()
+    );
+    return ResponseEntity.status(HttpStatus.OK).body(
+      ApiResponse.success(HttpStatus.OK, "Comment updated.", comment)
     );
   }
 }

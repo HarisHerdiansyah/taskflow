@@ -77,6 +77,32 @@ export type ApiResponseTicketStatusResponse = {
     timestamp: string;
 };
 
+export type CommentRequest = {
+    comment: string;
+};
+
+export type ApiResponseCommentResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: CommentResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type CommentResponse = {
+    id: string;
+    ticketCode: string;
+    senderId?: string;
+    senderName: string;
+    content: string;
+    isEdited: boolean;
+    updatedAt: string;
+};
+
 export type NewProjectRequest = {
     name: string;
     codePrefix: string;
@@ -306,6 +332,18 @@ export type ApiResponseListActiveSessionResponse = {
     status: number;
     message: string;
     data?: Array<ActiveSessionResponse>;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type ApiResponseListCommentResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: Array<CommentResponse>;
     errors?: {
         [key: string]: string;
     };
@@ -615,6 +653,42 @@ export type CreateTicketStatusResponses = {
 };
 
 export type CreateTicketStatusResponse = CreateTicketStatusResponses[keyof CreateTicketStatusResponses];
+
+export type GetTicketCommentsData = {
+    body?: never;
+    path: {
+        ticketCode: string;
+    };
+    query?: never;
+    url: '/api/tickets/{ticketCode}/comments';
+};
+
+export type GetTicketCommentsResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseListCommentResponse;
+};
+
+export type GetTicketCommentsResponse = GetTicketCommentsResponses[keyof GetTicketCommentsResponses];
+
+export type CreateTicketCommentData = {
+    body: CommentRequest;
+    path: {
+        ticketCode: string;
+    };
+    query?: never;
+    url: '/api/tickets/{ticketCode}/comments';
+};
+
+export type CreateTicketCommentResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseCommentResponse;
+};
+
+export type CreateTicketCommentResponse = CreateTicketCommentResponses[keyof CreateTicketCommentResponses];
 
 export type GetProjectListData = {
     body?: never;
@@ -1133,6 +1207,25 @@ export type UpdateTicketResponses = {
 };
 
 export type UpdateTicketResponse = UpdateTicketResponses[keyof UpdateTicketResponses];
+
+export type UpdateTicketCommentData = {
+    body: CommentRequest;
+    path: {
+        ticketCode: string;
+        commentId: string;
+    };
+    query?: never;
+    url: '/api/tickets/{ticketCode}/comments/{commentId}';
+};
+
+export type UpdateTicketCommentResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseCommentResponse;
+};
+
+export type UpdateTicketCommentResponse = UpdateTicketCommentResponses[keyof UpdateTicketCommentResponses];
 
 export type ArchiveProjectData = {
     body?: never;

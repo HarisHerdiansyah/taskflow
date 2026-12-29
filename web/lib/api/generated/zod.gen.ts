@@ -77,6 +77,30 @@ export const zApiResponseTicketStatusResponse = z.object({
     timestamp: z.string().datetime()
 });
 
+export const zCommentRequest = z.object({
+    comment: z.string().min(1)
+});
+
+export const zCommentResponse = z.object({
+    id: z.string().uuid(),
+    ticketCode: z.string(),
+    senderId: z.string().uuid().optional(),
+    senderName: z.string(),
+    content: z.string(),
+    isEdited: z.boolean(),
+    updatedAt: z.string().datetime()
+});
+
+export const zApiResponseCommentResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zCommentResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
 export const zNewProjectRequest = z.object({
     name: z.string().min(0).max(255),
     codePrefix: z.string().min(0).max(20),
@@ -323,6 +347,16 @@ export const zApiResponseListActiveSessionResponse = z.object({
     status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
     message: z.string(),
     data: z.array(zActiveSessionResponse).optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zApiResponseListCommentResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: z.array(zCommentResponse).optional(),
     errors: z.record(z.string()).optional(),
     path: z.string().optional(),
     timestamp: z.string().datetime()
@@ -598,6 +632,26 @@ export const zCreateTicketStatusPath = z.object({
  */
 export const zCreateTicketStatusResponse = zApiResponseTicketStatusResponse;
 
+export const zGetTicketCommentsPath = z.object({
+    ticketCode: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetTicketCommentsResponse = zApiResponseListCommentResponse;
+
+export const zCreateTicketCommentBody = zCommentRequest;
+
+export const zCreateTicketCommentPath = z.object({
+    ticketCode: z.string()
+});
+
+/**
+ * OK
+ */
+export const zCreateTicketCommentResponse = zApiResponseCommentResponse;
+
 /**
  * OK
  */
@@ -855,6 +909,18 @@ export const zUpdateTicketPath = z.object({
  * OK
  */
 export const zUpdateTicketResponse = zApiResponseTicketInfoResponse;
+
+export const zUpdateTicketCommentBody = zCommentRequest;
+
+export const zUpdateTicketCommentPath = z.object({
+    ticketCode: z.string(),
+    commentId: z.string().uuid()
+});
+
+/**
+ * OK
+ */
+export const zUpdateTicketCommentResponse = zApiResponseCommentResponse;
 
 export const zArchiveProjectPath = z.object({
     codePrefix: z.string()

@@ -21,7 +21,7 @@ import {
   getTicketStatusesOptions,
   getProjectSprintsOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import FilterDropdown from "./FilterDropdown";
 
 interface FilterDraft {

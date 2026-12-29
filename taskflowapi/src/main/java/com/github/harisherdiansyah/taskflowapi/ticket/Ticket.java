@@ -14,10 +14,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -38,7 +41,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = { "project", "ticketStatus", "sprint", "reporter", "assignee" })
+@ToString(
+  exclude = { "project", "ticketStatus", "sprint", "reporter", "assignee" }
+)
 @Table(
   name = "tickets",
   uniqueConstraints = @UniqueConstraint(
@@ -71,6 +76,10 @@ public class Ticket {
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "assignee_id")
   private ProjectMember assignee;
+
+  @Builder.Default
+  @OneToMany(mappedBy = "ticket")
+  private List<Comment> ticketComments = new ArrayList<>();
 
   @Column(nullable = false, length = 50)
   private String code;

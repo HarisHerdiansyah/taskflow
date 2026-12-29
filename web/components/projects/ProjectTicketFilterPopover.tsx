@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { format } from "date-fns";
+import type { DateRange } from "react-day-picker";
 import {
   Popover,
   PopoverContent,
@@ -5,16 +10,10 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { SlidersHorizontal, ChevronDown } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectItem } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { PRIORITY_OPTIONS, PRIORITY_META } from "@/lib/ticket-priority";
-import { cn } from "@/lib/utils";
+import { cn, parseDateRange, toDueDateQueryParams } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import { apiClient } from "@/lib/api/client";
 import { useQuery } from "@tanstack/react-query";
@@ -22,32 +21,37 @@ import {
   getTicketStatusesOptions,
   getProjectSprintsOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import FilterDropdown from "./FilterDropdown";
 
-function FilterDropdown({
-  label,
-  renderItem,
-}: {
-  label: string;
-  renderItem: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5 w-full">
-      <Label>{label}</Label>
-      <Select>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={`Select ${label}`} />
-        </SelectTrigger>
-        <SelectContent>{renderItem}</SelectContent>
-      </Select>
-    </div>
-  );
+interface FilterDraft {
+  sprintId?: string | null;
+  statusId?: string | null;
+  priority?: string | null;
+  dueDateRange?: DateRange | undefined;
+}
+
+interface ProjectTicketFilterPopoverProps {
+  codePrefix: string;
+  updateParams: (updates: Record<string, string | undefined>) => void;
 }
 
 export default function ProjectTicketFilterPopover({
   codePrefix,
-}: {
-  codePrefix: string;
-}) {
+  updateParams,
+}: ProjectTicketFilterPopoverProps) {
+  const searchParams = useSearchParams();
+  const [open, setOpen] = useState<boolean>(false);
+  const [filterDraft, setFilterDraft] = useState<FilterDraft>({
+    sprintId: searchParams.get("sprintId"),
+    statusId: searchParams.get("statusId"),
+    priority: searchParams.get("priority"),
+    dueDateRange: parseDateRange(
+      searchParams.get("dueFrom"),
+      searchParams.get("dueTo"),
+    ),
+  });
+
   const { data: workflowResponse } = useQuery({
     ...getTicketStatusesOptions({ path: { codePrefix }, client: apiClient }),
   });
@@ -58,8 +62,56 @@ export default function ProjectTicketFilterPopover({
   const workflows = workflowResponse?.data ?? [];
   const sprints = sprintResponse?.data ?? [];
 
+  const dueDateLabel = filterDraft.dueDateRange?.from
+    ? filterDraft.dueDateRange.to
+      ? `${format(filterDraft.dueDateRange.from, "dd MMM")} – ${format(filterDraft.dueDateRange.to, "dd MMM")}`
+      : format(filterDraft.dueDateRange.from, "dd MMM yyyy")
+    : "Select date range";
+
+  function onSelectChange(key: keyof FilterDraft, value: string) {
+    setFilterDraft((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function onApply() {
+    updateParams({
+      sprintId: filterDraft.sprintId ?? undefined,
+      statusId: filterDraft.statusId ?? undefined,
+      priority: filterDraft.priority ?? undefined,
+      ...toDueDateQueryParams(filterDraft.dueDateRange),
+      page: "1",
+    });
+    setOpen(false);
+  }
+
+  function onReset() {
+    updateParams({
+      sprintId: undefined,
+      statusId: undefined,
+      priority: undefined,
+      dueFrom: undefined,
+      dueTo: undefined,
+      page: "1",
+    });
+    setOpen(false);
+  }
+
+  function onPopoverOpen(value: boolean) {
+    if (value) {
+      setFilterDraft({
+        sprintId: searchParams.get("sprintId"),
+        statusId: searchParams.get("statusId"),
+        priority: searchParams.get("priority"),
+        dueDateRange: parseDateRange(
+          searchParams.get("dueFrom"),
+          searchParams.get("dueTo"),
+        ),
+      });
+    }
+    setOpen(value);
+  }
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onPopoverOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -72,65 +124,112 @@ export default function ProjectTicketFilterPopover({
           <span>Advance Filter</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="grid grid-cols-2 gap-4  w-auto min-w-96 max-w-lg"
-      >
-        <FilterDropdown
-          label="Sprint"
-          renderItem={sprints.map((sp) => (
-            <SelectItem key={sp.id} value={sp.id}>
-              {sp.title}
-            </SelectItem>
-          ))}
-        />
-
-        <FilterDropdown
-          label="Status"
-          renderItem={workflows.map((wf) => (
-            <SelectItem key={wf.id} value={wf.id}>
-              <span
-                className="inline-block h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: wf.colorHex }}
-              />
-              <span className="capitalize">{wf.name}</span>
-            </SelectItem>
-          ))}
-        />
-
-        <FilterDropdown
-          label="Priority"
-          renderItem={PRIORITY_OPTIONS.map((option) => {
-            const {
-              label,
-              icon: PriorityIcon,
-              colorClass,
-            } = PRIORITY_META[option];
-            return (
-              <SelectItem key={option} value={option}>
-                <PriorityIcon className={cn("h-4 w-4", colorClass)} />
-                {label}
+      <PopoverContent align="end" className="min-w-96 space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <FilterDropdown
+            label="Sprint"
+            value={filterDraft.sprintId ?? ""}
+            onValueChange={(value) => onSelectChange("sprintId", value)}
+            renderItem={sprints.map((sp) => (
+              <SelectItem key={sp.id} value={sp.id}>
+                {sp.title}
               </SelectItem>
-            );
-          })}
-        />
+            ))}
+          />
 
-        <div className="space-y-1.5">
-          <Label>Due Date</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className="text-muted-foreground w-full hover:bg-transparent hover:text-muted-foreground flex justify-between"
-              >
-                <span>Select date</span>
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar mode="single" initialFocus />
-            </PopoverContent>
-          </Popover>
+          <FilterDropdown
+            label="Status"
+            value={filterDraft.statusId ?? ""}
+            onValueChange={(value) => onSelectChange("statusId", value)}
+            renderItem={workflows.map((wf) => (
+              <SelectItem key={wf.id} value={wf.id}>
+                <span
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: wf.colorHex }}
+                />
+                <span className="capitalize">{wf.name}</span>
+              </SelectItem>
+            ))}
+          />
+
+          <FilterDropdown
+            label="Priority"
+            value={filterDraft.priority ?? ""}
+            onValueChange={(value) => onSelectChange("priority", value)}
+            renderItem={PRIORITY_OPTIONS.map((option) => {
+              const {
+                label,
+                icon: PriorityIcon,
+                colorClass,
+              } = PRIORITY_META[option];
+              return (
+                <SelectItem key={option} value={option}>
+                  <PriorityIcon className={cn("h-4 w-4", colorClass)} />
+                  {label}
+                </SelectItem>
+              );
+            })}
+          />
+
+          <div className="space-y-1.5">
+            <Label>Due Date</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn(
+                    "w-full flex justify-between font-normal hover:bg-transparent",
+                    filterDraft.dueDateRange?.from
+                      ? "text-foreground hover:text-foreground"
+                      : "text-muted-foreground hover:text-muted-foreground",
+                  )}
+                >
+                  <span className="truncate">{dueDateLabel}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="end">
+                <Calendar
+                  mode="range"
+                  selected={filterDraft.dueDateRange}
+                  onSelect={(range) =>
+                    setFilterDraft((prev) => ({ ...prev, dueDateRange: range }))
+                  }
+                  defaultMonth={filterDraft.dueDateRange?.from}
+                  numberOfMonths={2}
+                  initialFocus
+                />
+                {filterDraft.dueDateRange?.from && (
+                  <div className="flex justify-end border-t p-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() =>
+                        setFilterDraft((prev) => ({
+                          ...prev,
+                          dueDateRange: undefined,
+                        }))
+                      }
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+          </div>
+        </div>
+
+        <div className="flex justify-between">
+          <Button variant="outline" size="sm" onClick={onReset}>
+            Reset
+          </Button>
+          <Button size="sm" onClick={onApply}>
+            Apply
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

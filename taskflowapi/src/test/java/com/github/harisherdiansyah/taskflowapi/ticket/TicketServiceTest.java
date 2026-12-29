@@ -287,6 +287,11 @@ class TicketServiceTest {
         "TF",
         reporterUser.getId(),
         List.of(ProjectRole.admin, ProjectRole.maintainer),
+        null,
+        null,
+        null,
+        null,
+        null,
         pageable
       )
     ).thenReturn(pageResult);
@@ -295,7 +300,12 @@ class TicketServiceTest {
       "TF",
       reporterUser.getId(),
       0,
-      10
+      10,
+      null,
+      null,
+      null,
+      null,
+      null
     );
 
     assertEquals(1, response.items().size());

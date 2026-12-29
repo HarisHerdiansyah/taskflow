@@ -9,6 +9,8 @@ import com.github.harisherdiansyah.taskflowapi.ticket.dto.TicketInfoResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -51,20 +53,30 @@ public class ProjectTicketController {
     );
   }
 
-  /** Returns a paginated list of all visible tickets for the given project, including backlog. */
+  /** Returns a paginated list of all visible tickets for the given project, including backlog, with optional filters. */
   @PreAuthorize("@projectAuth.isMember(#codePrefix, principal.id)")
   @GetMapping("/{codePrefix}/tickets/list")
   public ResponseEntity<ApiResponse<ProjectTicketsPageResponse>> getProjectTicketList(
     @PathVariable String codePrefix,
     @AuthenticationPrincipal UserPrincipal userPrincipal,
     @RequestParam(defaultValue = "0") @Min(0) int page,
-    @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size
+    @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size,
+    @RequestParam(required = false) UUID sprintId,
+    @RequestParam(required = false) UUID statusId,
+    @RequestParam(required = false) TicketPriority priority,
+    @RequestParam(required = false) OffsetDateTime dueFrom,
+    @RequestParam(required = false) OffsetDateTime dueTo
   ) {
     ProjectTicketsPageResponse response = ticketService.getProjectTicketList(
       codePrefix,
       userPrincipal.getId(),
       page,
-      size
+      size,
+      sprintId,
+      statusId,
+      priority,
+      dueFrom,
+      dueTo
     );
     return ResponseEntity.status(HttpStatus.OK).body(
       ApiResponse.success(

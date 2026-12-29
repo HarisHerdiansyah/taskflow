@@ -911,7 +911,17 @@ export const zGetProjectTicketListPath = z.object({
 
 export const zGetProjectTicketListQuery = z.object({
     page: z.number().int().gte(0).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0),
-    size: z.number().int().gte(1).lte(50).optional().default(10)
+    size: z.number().int().gte(1).lte(50).optional().default(10),
+    sprintId: z.string().uuid().optional(),
+    statusId: z.string().uuid().optional(),
+    priority: z.enum([
+        'low',
+        'medium',
+        'high',
+        'critical'
+    ]).optional(),
+    dueFrom: z.string().datetime().optional(),
+    dueTo: z.string().datetime().optional()
 });
 
 /**

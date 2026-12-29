@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ChevronLeft, ChevronRight, EyeOff, Loader2 } from "lucide-react";
@@ -18,11 +17,24 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { getProjectTicketListOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { PRIORITY_META } from "@/lib/ticket-priority";
+import {
+  PRIORITY_META,
+  PRIORITY_OPTIONS,
+  TicketPriority,
+} from "@/lib/ticket-priority";
 import { cn } from "@/lib/utils";
 import ProjectTicketFilterPopover from "./ProjectTicketFilterPopover";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-const PAGE_SIZE = 10;
+const ALLOWED_PAGE_SIZES = ["10", "25", "40", "50"] as const;
 
 interface ProjectTicketsTableProps {
   codePrefix: string;
@@ -31,14 +43,41 @@ interface ProjectTicketsTableProps {
 export default function ProjectTicketsTable({
   codePrefix,
 }: ProjectTicketsTableProps) {
-  const [page, setPage] = useState(0);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const rawPage = Number(searchParams.get("page"));
+  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const rawSize = searchParams.get("size") ?? "10";
+  const size = ALLOWED_PAGE_SIZES.includes(
+    rawSize as (typeof ALLOWED_PAGE_SIZES)[number],
+  )
+    ? rawSize
+    : "10";
+
+  const sprintId = searchParams.get("sprintId") ?? undefined;
+  const statusId = searchParams.get("statusId") ?? undefined;
+  const rawPriority = searchParams.get("priority");
+  const priority = PRIORITY_OPTIONS.includes(rawPriority as TicketPriority)
+    ? (rawPriority as TicketPriority)
+    : undefined;
+  const dueFrom = searchParams.get("dueFrom") ?? undefined;
+  const dueTo = searchParams.get("dueTo") ?? undefined;
 
   const { data, isPending, isFetching, isPlaceholderData, isError, error } =
     useQuery({
       ...getProjectTicketListOptions({
         client: apiClient,
         path: { codePrefix },
-        query: { page, size: PAGE_SIZE },
+        query: {
+          page: page - 1,
+          size: Number(size),
+          sprintId,
+          statusId,
+          priority,
+          dueFrom,
+          dueTo,
+        },
       }),
       placeholderData: keepPreviousData,
     });
@@ -51,6 +90,35 @@ export default function ProjectTicketsTable({
   const rangeEnd =
     totalItems === 0 ? 0 : pageData!.page * pageData!.size + items.length;
   const now = new Date();
+
+  function updateSearchParams(updates: Record<string, string | undefined>) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }
+
+  function onPrevChange() {
+    if (!pageData?.hasPrevious) return;
+    updateSearchParams({ page: String(Math.max(1, page - 1)) });
+  }
+
+  function onNextChange() {
+    if (!pageData?.hasNext) return;
+    updateSearchParams({ page: String(page + 1) });
+  }
+
+  function onSizeChange(nextSize: string) {
+    updateSearchParams({ size: nextSize, page: "1" });
+  }
 
   return (
     <section className="px-4 md:px-6 lg:px-12 pb-10 space-y-3">
@@ -69,7 +137,26 @@ export default function ProjectTicketsTable({
           )}
         </div>
 
-        <ProjectTicketFilterPopover codePrefix={codePrefix} />
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <Label>Size</Label>
+            <Select value={size} onValueChange={onSizeChange}>
+              <SelectTrigger size="sm">
+                <SelectValue placeholder="Size" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="10">10</SelectItem>
+                <SelectItem value="25">25</SelectItem>
+                <SelectItem value="40">40</SelectItem>
+                <SelectItem value="50">50</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <ProjectTicketFilterPopover
+            codePrefix={codePrefix}
+            updateParams={updateSearchParams}
+          />
+        </div>
       </div>
 
       {isPending ? (
@@ -231,7 +318,7 @@ export default function ProjectTicketsTable({
                     variant="outline"
                     size="sm"
                     disabled={!pageData.hasPrevious || isFetching}
-                    onClick={() => setPage((prev) => Math.max(0, prev - 1))}
+                    onClick={onPrevChange}
                   >
                     <ChevronLeft className="h-4 w-4" />
                     Previous
@@ -246,7 +333,7 @@ export default function ProjectTicketsTable({
                     disabled={
                       !pageData.hasNext || isPlaceholderData || isFetching
                     }
-                    onClick={() => setPage((prev) => prev + 1)}
+                    onClick={onNextChange}
                   >
                     Next
                     <ChevronRight className="h-4 w-4" />

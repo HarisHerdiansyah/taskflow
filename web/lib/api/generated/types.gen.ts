@@ -1247,6 +1247,11 @@ export type GetProjectTicketListData = {
     query?: {
         page?: number;
         size?: number;
+        sprintId?: string;
+        statusId?: string;
+        priority?: 'low' | 'medium' | 'high' | 'critical';
+        dueFrom?: string;
+        dueTo?: string;
     };
     url: '/api/projects/{codePrefix}/tickets/list';
 };

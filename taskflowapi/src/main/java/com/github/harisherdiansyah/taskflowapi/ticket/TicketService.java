@@ -111,20 +111,34 @@ public class TicketService {
     );
   }
 
-  /** Returns a paginated list of all visible project tickets (across sprints and backlog). */
+  /** Returns a paginated list of all visible project tickets (across sprints and backlog) with optional filters. */
   @Transactional(readOnly = true)
   public ProjectTicketsPageResponse getProjectTicketList(
     String codePrefix,
     UUID userId,
     int page,
-    int size
+    int size,
+    UUID sprintId,
+    UUID statusId,
+    TicketPriority priority,
+    OffsetDateTime dueFrom,
+    OffsetDateTime dueTo
   ) {
+    if (dueFrom != null && dueTo != null && dueFrom.isAfter(dueTo)) {
+      throw new BadRequestException("dueFrom must not be after dueTo.");
+    }
+
     Pageable pageable = PageRequest.of(page, size);
     Page<ProjectTicketListItemResponse> result =
       ticketRepository.findProjectTicketList(
         codePrefix,
         userId,
         PRIVILEGED_ROLES,
+        sprintId,
+        statusId,
+        priority,
+        dueFrom,
+        dueTo,
         pageable
       );
     return new ProjectTicketsPageResponse(
@@ -210,9 +224,10 @@ public class TicketService {
         )
       );
 
-    Sprint sprint = request.sprintId() != null
-      ? resolveAssignableSprint(request.sprintId(), project.getId())
-      : null;
+    Sprint sprint =
+      request.sprintId() != null
+        ? resolveAssignableSprint(request.sprintId(), project.getId())
+        : null;
 
     Integer nextCounter = ticketRepository.incrementAndGetTicketCounter(
       codePrefix
@@ -305,10 +320,10 @@ public class TicketService {
     }
     ProjectMember reassignedTo = null;
     if (request.assigneeId() != null) {
-      UUID previousAssigneeUserId = ticket.getAssignee() != null &&
-        ticket.getAssignee().getUser() != null
-        ? ticket.getAssignee().getUser().getId()
-        : null;
+      UUID previousAssigneeUserId =
+        ticket.getAssignee() != null && ticket.getAssignee().getUser() != null
+          ? ticket.getAssignee().getUser().getId()
+          : null;
       ProjectMember assignee = projectMemberRepository
         .findByProjectIdAndUserId(project.getId(), request.assigneeId())
         .orElseThrow(() ->

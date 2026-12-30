@@ -1,57 +1,144 @@
 "use client";
 
-import { useState } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDistanceToNow } from "date-fns";
-import { Pencil } from "lucide-react";
+import { Loader2, SendHorizonal } from "lucide-react";
+import { apiClient, getCurrentUser } from "@/lib/api/client";
+import { getApiErrorMessage, handleApiFormError } from "@/lib/api/errors";
+import {
+  createTicketCommentMutation,
+  getTicketCommentsOptions,
+  getTicketCommentsQueryKey,
+  updateTicketCommentMutation,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
+import { processComments, type ProcessedComment } from "@/lib/utils";
 
-interface Comment {
-  id: string;
-  author: {
-    name: string;
-    email: string;
-    avatar: string;
-  };
-  content: string;
-  created: string;
-}
+const commentFormSchema = z.object({
+  comment: z.string().trim().min(1, "Comment cannot be empty."),
+});
+
+type CommentFormValues = z.infer<typeof commentFormSchema>;
 
 interface TicketCommentsProps {
-  comments: Comment[];
+  ticketCode: string;
+  readOnly?: boolean;
 }
 
 export default function TicketComments({
-  comments: initialComments,
+  ticketCode,
+  readOnly = false,
 }: TicketCommentsProps) {
-  const [comments, setComments] = useState(initialComments);
-  const [newComment, setNewComment] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const queryClient = useQueryClient();
+  const currentUser = getCurrentUser();
+  const [isEdit, setIsEdit] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const form = useForm<CommentFormValues>({
+    resolver: zodResolver(commentFormSchema),
+    defaultValues: { comment: "" },
+    mode: "onChange",
+  });
+  const commentsQuery = useQuery(
+    getTicketCommentsOptions({
+      client: apiClient,
+      path: { ticketCode },
+    }),
+  );
+  const comments = commentsQuery.data?.data;
+  const processedComments: ProcessedComment[] = useMemo(
+    () => processComments(comments ?? []),
+    [comments],
+  );
+  const commentsQueryKey = getTicketCommentsQueryKey({
+    client: apiClient,
+    path: { ticketCode },
+  });
+  const createCommentMutation = useMutation({
+    ...createTicketCommentMutation({ client: apiClient }),
+    onSuccess: async () => {
+      form.reset();
+      await queryClient.invalidateQueries({ queryKey: commentsQueryKey });
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to post comment.",
+      );
+    },
+  });
+  const updateCommentMutation = useMutation({
+    ...updateTicketCommentMutation({ client: apiClient }),
+    onSuccess: async () => {
+      form.reset();
+      setIsEdit(false);
+      setEditingCommentId(null);
+      await queryClient.invalidateQueries({ queryKey: commentsQueryKey });
+    },
+    onError: (error) => {
+      handleApiFormError(
+        error,
+        form.getValues(),
+        form.setError,
+        "Failed to update comment.",
+      );
+    },
+  });
+  const isCommentMutationPending =
+    createCommentMutation.isPending || updateCommentMutation.isPending;
 
-  const handleSubmitComment = () => {
-    if (!newComment.trim()) return;
+  const onSubmit = (values: CommentFormValues) => {
+    if (isEdit) {
+      if (!editingCommentId) {
+        form.setError("comment", {
+          message: "Select a comment to edit first.",
+        });
+        return;
+      }
 
-    setIsSubmitting(true);
+      updateCommentMutation.mutate({
+        client: apiClient,
+        path: { ticketCode, commentId: editingCommentId },
+        body: { comment: values.comment },
+      });
+      return;
+    }
 
-    // Simulate API call
-    setTimeout(() => {
-      const comment = {
-        id: `comment-${Date.now()}`,
-        author: {
-          name: "John Doe",
-          email: "john.doe@example.com",
-          avatar: "/placeholder.svg?height=40&width=40",
-        },
-        content: newComment,
-        created: new Date().toISOString(),
-      };
+    createCommentMutation.mutate({
+      client: apiClient,
+      path: { ticketCode },
+      body: { comment: values.comment },
+    });
+  };
 
-      setComments([...comments, comment]);
-      setNewComment("");
-      setIsSubmitting(false);
-    }, 500);
+  const startEditingComment = (commentId: string, content: string) => {
+    setEditingCommentId(commentId);
+    setIsEdit(true);
+    form.setValue("comment", content, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const cancelEditingComment = () => {
+    setIsEdit(false);
+    setEditingCommentId(null);
+    form.reset();
   };
 
   return (
@@ -62,61 +149,124 @@ export default function TicketComments({
       <CardContent>
         <div className="space-y-6">
           <div className="max-h-[200px] overflow-auto space-y-3">
-            {comments.map((comment) => (
-              <div key={comment.id} className="group relative flex gap-3">
-                <Avatar className="h-8 w-8">
-                  <AvatarImage
-                    src={comment.author.avatar || "/placeholder.svg"}
-                    alt={comment.author.name}
-                  />
-                  <AvatarFallback>
-                    {comment.author.name.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-sm">{comment.author.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(comment.created), {
-                        addSuffix: true,
-                      })}
-                      &nbsp;(edited)
-                    </span>
-                  </div>
-                  <p className="text-sm">{comment.content}</p>
-                </div>
-                <div className="invisible group-hover:visible flex items-center gap-1 absolute right-2 top-2 cursor-pointer text-muted-foreground hover:text-primary">
-                  <Pencil size={14} />
-                  <p className="text-sm">Edit</p>
-                </div>
+            {commentsQuery.isPending ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
-            ))}
+            ) : commentsQuery.isError ? (
+              <p className="py-2 text-sm text-destructive">
+                {getApiErrorMessage(
+                  commentsQuery.error,
+                  "Failed to load comments.",
+                )}
+              </p>
+            ) : processedComments.length === 0 ? (
+              <p className="py-2 text-sm text-muted-foreground">
+                No comments yet.
+              </p>
+            ) : (
+              processedComments.map((comment) => (
+                <div key={comment.id} className="relative flex gap-3">
+                  <Avatar className="h-10 w-10">
+                    <AvatarFallback>
+                      {comment.senderName.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm">
+                        {comment.senderName}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        Updated {formatDistanceToNow(new Date(comment.updatedAt), {
+                          addSuffix: true,
+                        })}
+                        {comment.isEdited && " (edited)"}
+                      </span>
+                    </div>
+                    {comment.posts.map((post) => (
+                      <article key={post.id} className="text-sm">
+                        <p className="group">
+                          {post.content}
+                          {comment.senderId === currentUser?.userId && (
+                            <button
+                              type="button"
+                              className="ml-2 text-xs text-muted-foreground group-hover:underline"
+                              disabled={isCommentMutationPending || readOnly}
+                              onClick={() =>
+                                startEditingComment(post.id, post.content)
+                              }
+                            >
+                              (Edit)
+                            </button>
+                          )}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
 
           <div className="flex gap-4 pt-4">
             <Avatar className="h-10 w-10">
-              <AvatarImage
-                src="/placeholder.svg?height=40&width=40"
-                alt="Your avatar"
-              />
-              <AvatarFallback>JD</AvatarFallback>
+              <AvatarFallback>{currentUser?.username?.charAt(0).toUpperCase() || "U"}</AvatarFallback>
             </Avatar>
-            <div className="flex-1 space-y-2">
-              <Textarea
-                placeholder="Add a comment..."
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                className="min-h-[80px] resize-none"
-              />
-              <div className="flex justify-end">
-                <Button
-                  onClick={handleSubmitComment}
-                  disabled={!newComment.trim() || isSubmitting}
-                >
-                  {isSubmitting ? "Submitting..." : "Comment"}
-                </Button>
-              </div>
-            </div>
+            <Form {...form}>
+              <form
+                className="flex-1 space-y-2"
+                onSubmit={form.handleSubmit(onSubmit)}
+              >
+                <FormField
+                  control={form.control}
+                  name="comment"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Textarea
+                          {...field}
+                          placeholder="Add a comment..."
+                          className="min-h-[80px] resize-none"
+                          disabled={readOnly || isCommentMutationPending}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="flex justify-end">
+                  {isEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isCommentMutationPending}
+                      onClick={cancelEditingComment}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    disabled={
+                      readOnly ||
+                      !form.formState.isValid ||
+                      isCommentMutationPending
+                    }
+                  >
+                    {isCommentMutationPending
+                      ? isEdit
+                        ? "Saving..."
+                        : "Sending..."
+                      : isEdit
+                        ? "Save"
+                        : "Send"}
+                    <SendHorizonal className="h-4 w-4" />
+                  </Button>
+                  
+                </div>
+              </form>
+            </Form>
           </div>
         </div>
       </CardContent>

@@ -11,29 +11,6 @@ import TicketDetail from "./TicketDetail";
 import TicketSidebar from "./TicketSidebar";
 import TicketComments from "./TicketComment";
 
-const mockComments = [
-  {
-    id: "mock-comment-1",
-    author: {
-      name: "Alya Pratama",
-      email: "alya@example.com",
-      avatar: "/placeholder.svg?height=40&width=40",
-    },
-    content: "Saya sudah mulai mengerjakan tiket ini.",
-    created: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "mock-comment-2",
-    author: {
-      name: "Rizky Saputra",
-      email: "rizky@example.com",
-      avatar: "/placeholder.svg?height=40&width=40",
-    },
-    content: "Siap, saya akan cek hasilnya setelah selesai.",
-    created: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-  },
-];
-
 interface TicketPageContentProps {
   ticketCode: string;
 }
@@ -96,7 +73,7 @@ export default function TicketPageContent({
           readOnly={isArchived}
         />
         <TicketSidebar ticket={ticket} readOnly={isArchived} />
-        <TicketComments comments={mockComments} />
+        <TicketComments ticketCode={ticket.code} readOnly={isArchived} />
       </div>
     </div>
   );

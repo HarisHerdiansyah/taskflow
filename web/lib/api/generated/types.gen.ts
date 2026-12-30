@@ -100,6 +100,7 @@ export type CommentResponse = {
     senderName: string;
     content: string;
     isEdited: boolean;
+    createdAt: string;
     updatedAt: string;
 };
 

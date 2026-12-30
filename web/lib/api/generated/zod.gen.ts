@@ -88,6 +88,7 @@ export const zCommentResponse = z.object({
     senderName: z.string(),
     content: z.string(),
     isEdited: z.boolean(),
+    createdAt: z.string().datetime(),
     updatedAt: z.string().datetime()
 });
 

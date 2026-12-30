@@ -14,6 +14,7 @@ public record CommentResponse(
   @NotNull String senderName,
   @NotNull String content,
   @NotNull boolean isEdited,
+  @NotNull OffsetDateTime createdAt,
   @NotNull OffsetDateTime updatedAt
 ) {
 

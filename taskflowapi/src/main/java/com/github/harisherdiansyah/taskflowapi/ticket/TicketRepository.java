@@ -301,6 +301,7 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
       COALESCE(CONCAT(u.firstName, ' ', u.lastName), 'Former member'),
       c.content,
       c.isEdited,
+      c.createdAt,
       c.updatedAt
     )
     FROM Comment c

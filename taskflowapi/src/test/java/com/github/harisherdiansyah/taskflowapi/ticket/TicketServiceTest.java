@@ -165,6 +165,7 @@ class TicketServiceTest {
   void createTicketComment_savesTrimmedContentAndReturnsResponse() {
     UUID ticketId = UUID.randomUUID();
     UUID commentId = UUID.randomUUID();
+    OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     OffsetDateTime updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     Ticket ticket = Ticket.builder()
       .id(ticketId)
@@ -185,6 +186,7 @@ class TicketServiceTest {
     when(commentRepository.saveAndFlush(any(Comment.class))).thenAnswer(invocation -> {
       Comment comment = invocation.getArgument(0);
       comment.setId(commentId);
+      comment.setCreatedAt(createdAt);
       comment.setUpdatedAt(updatedAt);
       return comment;
     });
@@ -201,6 +203,7 @@ class TicketServiceTest {
     assertEquals("Jane Admin", response.senderName());
     assertEquals("Comment text", response.content());
     assertFalse(response.isEdited());
+    assertEquals(createdAt, response.createdAt());
     assertEquals(updatedAt, response.updatedAt());
   }
 

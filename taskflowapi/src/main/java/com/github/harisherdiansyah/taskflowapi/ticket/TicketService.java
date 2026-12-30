@@ -474,6 +474,7 @@ public class TicketService {
       senderUser != null ? formatFullName(senderUser) : "Former member",
       comment.getContent(),
       comment.isEdited(),
+      comment.getCreatedAt(),
       comment.getUpdatedAt()
     );
   }

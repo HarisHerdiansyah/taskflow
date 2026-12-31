@@ -7,7 +7,6 @@ import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUp
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +25,7 @@ public class AttachmentController {
 
   private final AttachmentService attachmentService;
   private final AttachmentConfirmationService confirmationService;
+  private final AttachmentLinkService linkService;
 
   @PreAuthorize(
     "@projectAuth.isMemberAndActive(#request.codePrefix, principal.id)"
@@ -71,20 +71,18 @@ public class AttachmentController {
   @PostMapping("/link")
   public ResponseEntity<ApiResponse<AttachmentResponse>> createLink(
     @Valid @RequestBody CreateAttachmentLinkRequest request,
-    HttpServletRequest httpRequest) {
-    return notImplemented(httpRequest);
-  }
-
-  private <T> ResponseEntity<ApiResponse<T>> notImplemented(
-    HttpServletRequest request
+    @AuthenticationPrincipal UserPrincipal userPrincipal
   ) {
-    HttpStatus status = HttpStatus.NOT_IMPLEMENTED;
-    ApiResponse<T> response = ApiResponse.<T>builder()
-      .success(false)
-      .status(status.value())
-      .message("Attachment endpoint is not implemented yet.")
-      .path(request.getRequestURI())
-      .build();
-    return ResponseEntity.status(status).body(response);
+    AttachmentResponse response = linkService.createLink(
+      userPrincipal.getId(),
+      request
+    );
+    return ResponseEntity.status(HttpStatus.CREATED).body(
+      ApiResponse.success(
+        HttpStatus.CREATED,
+        "Attachment link created.",
+        response
+      )
+    );
   }
 }

@@ -1,6 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ConflictException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
@@ -113,6 +114,40 @@ public class AttachmentPersistenceService {
     return toResponse(
       attachmentRepository.saveAndFlush(attachment)
     );
+  }
+
+  @Transactional
+  public AttachmentResponse createLinkAttachment(
+    UUID userId,
+    CreateAttachmentLinkRequest request
+  ) {
+    Project project = projectRepository
+      .findByCodePrefix(request.codePrefix())
+      .orElseThrow(() ->
+        new DataNotFoundException(
+          String.format("Project (%s) not found.", request.codePrefix())
+        )
+      );
+    UploadTarget target = requireAuthorizedTarget(
+      project,
+      request.ticketId(),
+      userId
+    );
+    User uploader = userRepository
+      .findById(userId)
+      .orElseThrow(() -> new DataNotFoundException("User not found."));
+
+    Attachment attachment = Attachment.builder()
+      .project(target.project())
+      .ticket(target.ticket())
+      .uploadedBy(uploader)
+      .scope(request.attachmentScope())
+      .category(AttachmentCategory.link)
+      .title(request.title().trim())
+      .externalUrl(request.externalUrl().trim())
+      .build();
+
+    return toResponse(attachmentRepository.saveAndFlush(attachment));
   }
 
   private UploadTarget requireAuthorizedTarget(

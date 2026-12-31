@@ -1,6 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -8,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
 import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
@@ -154,6 +156,58 @@ class AttachmentPersistenceServiceTest {
       ),
       target
     );
+  }
+
+  @Test
+  void createsLinkAttachmentForAuthorizedTicket() {
+    UUID userId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
+    UUID ticketId = UUID.randomUUID();
+    Project project = project(projectId, ProjectStatus.on_going);
+    Ticket ticket = ticket(ticketId, project, true);
+    User user = User.builder().id(userId).build();
+    when(projectRepository.findByCodePrefix("TF")).thenReturn(
+      Optional.of(project)
+    );
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+    ).thenReturn(
+      Optional.of(
+        ProjectMember.builder()
+          .project(project)
+          .role(ProjectRole.member)
+          .build()
+      )
+    );
+    when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+    when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+    when(attachmentRepository.saveAndFlush(any(Attachment.class))).thenAnswer(
+      invocation -> {
+        Attachment attachment = invocation.getArgument(0);
+        attachment.setId(UUID.randomUUID());
+        attachment.setCreatedAt(OffsetDateTime.now());
+        return attachment;
+      }
+    );
+
+    AttachmentResponse response = service.createLinkAttachment(
+      userId,
+      new CreateAttachmentLinkRequest(
+        "TF",
+        AttachmentScope.ticket,
+        ticketId,
+        "  Design document  ",
+        " https://example.com/spec "
+      )
+    );
+
+    assertEquals(AttachmentScope.ticket, response.attachmentScope());
+    assertEquals(AttachmentCategory.link, response.category());
+    assertEquals("Design document", response.title());
+    assertEquals("https://example.com/spec", response.externalUrl());
+    assertNull(response.objectKey());
+    assertNull(response.mimeType());
+    assertNull(response.sizeBytes());
   }
 
   @Test

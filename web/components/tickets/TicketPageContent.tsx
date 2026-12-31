@@ -6,7 +6,11 @@ import { projectInfoQueryOptions } from "@/components/projects/queries";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
 import { getApiErrorMessage } from "@/lib/api/errors";
-import { getTicketDetailOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import type { ProjectMemberResponse } from "@/lib/api/generated";
+import {
+  getProjectMembersOptions,
+  getTicketDetailOptions,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
 import TicketDetail from "./TicketDetail";
 import TicketSidebar from "./TicketSidebar";
 import TicketComments from "./TicketComment";
@@ -27,6 +31,15 @@ export default function TicketPageContent({
   );
 
   const projectCodePrefix = data?.data?.projectCodePrefix;
+  const { data: membersRes } = useQuery({
+    ...getProjectMembersOptions({
+      client: apiClient,
+      path: { codePrefix: projectCodePrefix ?? "" },
+    }),
+    enabled: Boolean(projectCodePrefix),
+    staleTime: 5 * 60 * 1000,
+  });
+  const members: ProjectMemberResponse[] = membersRes?.data ?? [];
   const { data: projectInfoRes } = useQuery({
     ...projectInfoQueryOptions(projectCodePrefix ?? ""),
     enabled: Boolean(projectCodePrefix),
@@ -72,8 +85,16 @@ export default function TicketPageContent({
           isVisibleToMember={ticket.isVisibleToMember}
           readOnly={isArchived}
         />
-        <TicketSidebar ticket={ticket} readOnly={isArchived} />
-        <TicketComments ticketCode={ticket.code} readOnly={isArchived} />
+        <TicketSidebar
+          ticket={ticket}
+          members={members}
+          readOnly={isArchived}
+        />
+        <TicketComments
+          ticketCode={ticket.code}
+          members={members}
+          readOnly={isArchived}
+        />
       </div>
     </div>
   );

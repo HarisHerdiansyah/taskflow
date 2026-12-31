@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,11 +16,16 @@ import {
   FormItem,
   FormMessage,
 } from "@/components/ui/form";
-import { Textarea } from "@/components/ui/textarea";
 import { formatDistanceToNow } from "date-fns";
 import { Loader2, SendHorizonal } from "lucide-react";
+import {
+  createMarkupSerializer,
+  Mention,
+  MentionsInput,
+} from "react-mentions-ts";
 import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage, handleApiFormError } from "@/lib/api/errors";
+import type { ProjectMemberResponse } from "@/lib/api/generated";
 import {
   createTicketCommentMutation,
   getTicketCommentsOptions,
@@ -27,6 +33,32 @@ import {
   updateTicketCommentMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { processComments, type ProcessedComment } from "@/lib/utils";
+
+const commentMentionMarkup = createMarkupSerializer("@[__display__](__id__)");
+
+function renderCommentContent(content: string): ReactNode[] {
+  const matches = commentMentionMarkup.findAll(content);
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+
+  for (const match of matches) {
+    if (match.index < cursor) continue;
+
+    parts.push(content.slice(cursor, match.index));
+    parts.push(
+      <span
+        key={`mention-${match.index}`}
+        className="rounded bg-primary/10 px-1 font-medium text-primary"
+      >
+        @{match.display ?? match.id}
+      </span>,
+    );
+    cursor = match.index + match.markup.length;
+  }
+
+  parts.push(content.slice(cursor));
+  return parts;
+}
 
 const commentFormSchema = z.object({
   comment: z.string().trim().min(1, "Comment cannot be empty."),
@@ -36,11 +68,13 @@ type CommentFormValues = z.infer<typeof commentFormSchema>;
 
 interface TicketCommentsProps {
   ticketCode: string;
+  members: ProjectMemberResponse[];
   readOnly?: boolean;
 }
 
 export default function TicketComments({
   ticketCode,
+  members,
   readOnly = false,
 }: TicketCommentsProps) {
   const queryClient = useQueryClient();
@@ -67,6 +101,14 @@ export default function TicketComments({
     client: apiClient,
     path: { ticketCode },
   });
+  const mentionOptions = useMemo(
+    () =>
+      members.map((member) => ({
+        id: member.userId,
+        display: member.userName,
+      })),
+    [members],
+  );
   const createCommentMutation = useMutation({
     ...createTicketCommentMutation({ client: apiClient }),
     onSuccess: async () => {
@@ -187,7 +229,7 @@ export default function TicketComments({
                     {comment.posts.map((post) => (
                       <article key={post.id} className="text-sm">
                         <p className="group">
-                          {post.content}
+                          {renderCommentContent(post.content)}
                           {comment.senderId === currentUser?.userId && (
                             <button
                               type="button"
@@ -224,12 +266,37 @@ export default function TicketComments({
                   render={({ field }) => (
                     <FormItem>
                       <FormControl>
-                        <Textarea
-                          {...field}
+                        <MentionsInput
+                          value={field.value}
+                          onMentionsChange={({ value }) => field.onChange(value)}
+                          onBlur={field.onBlur}
+                          inputRef={field.ref}
                           placeholder="Add a comment..."
-                          className="min-h-[80px] resize-none"
+                          anchorMode="left"
+                          className="w-full"
+                          classNames={{
+                            control: "relative w-full",
+                            highlighter:
+                              "box-border min-h-[80px] w-fit overflow-hidden rounded-md border border-transparent px-3 py-2 text-base whitespace-pre-wrap break-words md:text-sm",
+                            input:
+                              "box-border min-h-[80px] w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+                            suggestions:
+                              "z-50 mt-1 max-h-60 overflow-y-auto rounded-md border bg-white p-1 text-black shadow-md",
+                            suggestionItem:
+                              "cursor-pointer rounded-sm px-2 py-1.5 text-sm text-black",
+                            suggestionItemFocused:
+                              "bg-violet-100 text-black",
+                            suggestionDisplay: "text-black",
+                          }}
                           disabled={readOnly || isCommentMutationPending}
-                        />
+                        >
+                          <Mention
+                            trigger="@"
+                            data={mentionOptions}
+                            markup={commentMentionMarkup}
+                            appendSpaceOnAdd
+                          />
+                        </MentionsInput>
                       </FormControl>
                       <FormMessage />
                     </FormItem>

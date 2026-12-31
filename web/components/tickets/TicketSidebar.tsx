@@ -7,13 +7,13 @@ import { Switch } from "@/components/ui/switch";
 import { apiClient, getCurrentUser } from "@/lib/api/client";
 import { getApiErrorMessage, isApiConflictError } from "@/lib/api/errors";
 import type {
+  ProjectMemberResponse,
   TicketInfoResponse,
   UpdateTicketRequest,
 } from "@/lib/api/generated";
 import {
   getMyActiveTicketsQueryKey,
   getProjectListQueryKey,
-  getProjectMembersOptions,
   getProjectSprintsOptions,
   getProjectTicketListQueryKey,
   getProjectTicketsQueryKey,
@@ -52,6 +52,7 @@ interface SprintOption {
 
 interface TicketSidebarProps {
   ticket: TicketInfoResponse;
+  members: ProjectMemberResponse[];
   readOnly?: boolean;
 }
 
@@ -63,20 +64,13 @@ function parseOptionalDate(raw?: string): Date | undefined {
 
 export default function TicketSidebar({
   ticket,
+  members,
   readOnly = false,
 }: TicketSidebarProps) {
   const codePrefix = ticket.projectCodePrefix;
 
   const { data: statusesRes } = useQuery({
     ...getTicketStatusesOptions({
-      client: apiClient,
-      path: { codePrefix },
-    }),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: membersRes } = useQuery({
-    ...getProjectMembersOptions({
       client: apiClient,
       path: { codePrefix },
     }),
@@ -115,7 +109,7 @@ export default function TicketSidebar({
   };
 
   const memberOptions: TicketMember[] =
-    membersRes?.data?.map((m) => ({
+    members.map((m) => ({
       userId: m.userId,
       userName: m.userName,
     })) ?? [];
@@ -151,7 +145,7 @@ export default function TicketSidebar({
     : null;
 
   const currentUser = getCurrentUser();
-  const currentMember = membersRes?.data?.find(
+  const currentMember = members.find(
     (m) => m.userId === currentUser?.userId,
   );
   const canManageVisibility =

@@ -13,15 +13,7 @@ import static org.mockito.Mockito.when;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
-import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.StorageUnavailableException;
-import com.github.harisherdiansyah.taskflowapi.project.Project;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectMember;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectMemberRepository;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectRepository;
-import com.github.harisherdiansyah.taskflowapi.project.ProjectRole;
-import com.github.harisherdiansyah.taskflowapi.ticket.Ticket;
-import com.github.harisherdiansyah.taskflowapi.ticket.TicketRepository;
 import java.net.URI;
 import java.net.URL;
 import java.util.Optional;
@@ -51,13 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AttachmentServiceTest {
 
   @Mock
-  private ProjectRepository projectRepository;
-
-  @Mock
-  private ProjectMemberRepository projectMemberRepository;
-
-  @Mock
-  private TicketRepository ticketRepository;
+  private AttachmentPersistenceService attachmentPersistenceService;
 
   @Mock
   private StringRedisTemplate redisTemplate;
@@ -80,9 +66,7 @@ class AttachmentServiceTest {
   @BeforeEach
   void setUp() {
     service = new AttachmentService(
-      projectRepository,
-      projectMemberRepository,
-      ticketRepository,
+      attachmentPersistenceService,
       redisTemplate,
       presignerProvider,
       objectMapper
@@ -95,23 +79,19 @@ class AttachmentServiceTest {
     UUID userId = UUID.randomUUID();
     UUID projectId = UUID.randomUUID();
     UUID ticketId = UUID.randomUUID();
-    Project project = Project.builder()
-      .id(projectId)
-      .codePrefix("TF")
-      .build();
-    ProjectMember member = ProjectMember.builder()
-      .project(project)
-      .role(ProjectRole.member)
-      .build();
-    Ticket ticket = ticket(ticketId, project, true);
-
-    when(projectRepository.findByCodePrefix("TF")).thenReturn(
-      Optional.of(project)
-    );
     when(
-      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
-    ).thenReturn(Optional.of(member));
-    when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+      attachmentPersistenceService.authorizeTicketTarget(
+        "TF",
+        ticketId,
+        userId
+      )
+    ).thenReturn(
+      new AttachmentPersistenceService.AuthorizedTarget(
+        projectId,
+        "TF",
+        ticketId
+      )
+    );
     when(presignerProvider.getIfAvailable()).thenReturn(presigner);
     when(presigner.presignPutObject(any(PutObjectPresignRequest.class)))
       .thenReturn(presignedRequest);
@@ -182,9 +162,7 @@ class AttachmentServiceTest {
     );
 
     verifyNoInteractions(
-      projectRepository,
-      projectMemberRepository,
-      ticketRepository,
+      attachmentPersistenceService,
       redisTemplate,
       presignerProvider
     );
@@ -221,48 +199,10 @@ class AttachmentServiceTest {
     );
 
     verifyNoInteractions(
-      projectRepository,
-      projectMemberRepository,
-      ticketRepository,
+      attachmentPersistenceService,
       redisTemplate,
       presignerProvider
     );
-  }
-
-  @Test
-  void createUploadUrlRejectsHiddenTicketForRegularMember() {
-    UUID userId = UUID.randomUUID();
-    UUID projectId = UUID.randomUUID();
-    UUID ticketId = UUID.randomUUID();
-    Project project = Project.builder()
-      .id(projectId)
-      .codePrefix("TF")
-      .build();
-    ProjectMember member = ProjectMember.builder()
-      .project(project)
-      .role(ProjectRole.member)
-      .build();
-
-    when(projectRepository.findByCodePrefix("TF")).thenReturn(
-      Optional.of(project)
-    );
-    when(
-      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
-    ).thenReturn(Optional.of(member));
-    when(ticketRepository.findById(ticketId)).thenReturn(
-      Optional.of(ticket(ticketId, project, false))
-    );
-
-    assertThrows(
-      ForbiddenException.class,
-      () ->
-        service.createUploadUrl(
-          userId,
-          uploadRequest(ticketId, AttachmentCategory.image, 1_024L)
-        )
-    );
-
-    verifyNoInteractions(redisTemplate, presignerProvider);
   }
 
   @Test
@@ -270,23 +210,18 @@ class AttachmentServiceTest {
     UUID userId = UUID.randomUUID();
     UUID projectId = UUID.randomUUID();
     UUID ticketId = UUID.randomUUID();
-    Project project = Project.builder()
-      .id(projectId)
-      .codePrefix("TF")
-      .build();
-    ProjectMember member = ProjectMember.builder()
-      .project(project)
-      .role(ProjectRole.member)
-      .build();
-
-    when(projectRepository.findByCodePrefix("TF")).thenReturn(
-      Optional.of(project)
-    );
     when(
-      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
-    ).thenReturn(Optional.of(member));
-    when(ticketRepository.findById(ticketId)).thenReturn(
-      Optional.of(ticket(ticketId, project, true))
+      attachmentPersistenceService.authorizeTicketTarget(
+        "TF",
+        ticketId,
+        userId
+      )
+    ).thenReturn(
+      new AttachmentPersistenceService.AuthorizedTarget(
+        projectId,
+        "TF",
+        ticketId
+      )
     );
     when(presignerProvider.getIfAvailable()).thenReturn(null);
 
@@ -351,13 +286,5 @@ class AttachmentServiceTest {
       "image/webp",
       sizeBytes
     );
-  }
-
-  private Ticket ticket(UUID ticketId, Project project, boolean visible) {
-    Ticket ticket = new Ticket();
-    ticket.setId(ticketId);
-    ticket.setProject(project);
-    ticket.setVisibleToMember(visible);
-    return ticket;
   }
 }

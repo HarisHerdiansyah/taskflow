@@ -5,12 +5,15 @@ import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentU
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
+import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
 import com.github.harisherdiansyah.taskflowapi.common.util.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,7 +21,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/attachments")
+@RequiredArgsConstructor
 public class AttachmentController {
+
+  private final AttachmentService attachmentService;
 
   @PreAuthorize(
     "@projectAuth.isMemberAndActive(#request.codePrefix, principal.id)"
@@ -26,9 +32,15 @@ public class AttachmentController {
   @PostMapping("/upload-url")
   public ResponseEntity<ApiResponse<UploadUrlResponse>> createUploadUrl(
     @Valid @RequestBody CreateAttachmentUploadUrlRequest request,
-    HttpServletRequest httpRequest
+    @AuthenticationPrincipal UserPrincipal userPrincipal
   ) {
-    return notImplemented(httpRequest);
+    UploadUrlResponse response = attachmentService.createUploadUrl(
+      userPrincipal.getId(),
+      request
+    );
+    return ResponseEntity.ok(
+      ApiResponse.success(HttpStatus.OK, "Upload URL created.", response)
+    );
   }
 
   @PreAuthorize("isAuthenticated()")

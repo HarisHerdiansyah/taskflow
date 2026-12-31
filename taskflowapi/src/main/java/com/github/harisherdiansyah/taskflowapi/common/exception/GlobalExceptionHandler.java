@@ -160,6 +160,13 @@ public class GlobalExceptionHandler {
     return buildErrorResponse(HttpStatus.FORBIDDEN, ex.getMessage(), null, request);
   }
 
+  @ExceptionHandler(StorageUnavailableException.class)
+  public ResponseEntity<ApiResponse<Void>> handleStorageUnavailable(
+      StorageUnavailableException ex,
+      HttpServletRequest request) {
+    return buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), null, request);
+  }
+
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiResponse<Void>> handleUnhandledException(
       Exception ex,

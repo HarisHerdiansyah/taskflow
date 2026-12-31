@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AttachmentController {
 
   private final AttachmentService attachmentService;
+  private final AttachmentConfirmationService confirmationService;
 
   @PreAuthorize(
     "@projectAuth.isMemberAndActive(#request.codePrefix, principal.id)"
@@ -47,9 +48,21 @@ public class AttachmentController {
   @PostMapping("/upload-confirmation")
   public ResponseEntity<ApiResponse<AttachmentResponse>> confirmUpload(
     @Valid @RequestBody ConfirmAttachmentUploadRequest request,
-    HttpServletRequest httpRequest
+    @AuthenticationPrincipal UserPrincipal userPrincipal
   ) {
-    return notImplemented(httpRequest);
+    AttachmentConfirmationResult result = confirmationService.confirmUpload(
+      userPrincipal.getId(),
+      request
+    );
+    HttpStatus status = result.created()
+      ? HttpStatus.CREATED
+      : HttpStatus.OK;
+    String message = result.created()
+      ? "Attachment upload confirmed."
+      : "Attachment upload already confirmed.";
+    return ResponseEntity.status(status).body(
+      ApiResponse.success(status, message, result.attachment())
+    );
   }
 
   @PreAuthorize(

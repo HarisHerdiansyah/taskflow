@@ -261,6 +261,78 @@ export type ForgotPasswordRequest = {
     email: string;
 };
 
+export type CreateAttachmentUploadUrlRequest = {
+    codePrefix: string;
+    attachmentScope: 'project' | 'sprint' | 'ticket';
+    sprintId?: string;
+    ticketId?: string;
+    category: 'link' | 'image' | 'video' | 'document' | 'audio';
+    title: string;
+    mimeType: string;
+    sizeBytes: number;
+};
+
+export type ApiResponseUploadUrlResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: UploadUrlResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type UploadUrlResponse = {
+    uploadUrl: string;
+    objectKey: string;
+    expiresAt: string;
+    requiredHeaders: {
+        [key: string]: string;
+    };
+};
+
+export type ConfirmAttachmentUploadRequest = {
+    objectKey: string;
+};
+
+export type ApiResponseAttachmentResponse = {
+    success: boolean;
+    status: number;
+    message: string;
+    data?: AttachmentResponse;
+    errors?: {
+        [key: string]: string;
+    };
+    path?: string;
+    timestamp: string;
+};
+
+export type AttachmentResponse = {
+    id: string;
+    projectId: string;
+    sprintId?: string;
+    ticketId?: string;
+    attachmentScope: 'project' | 'sprint' | 'ticket';
+    category: 'link' | 'image' | 'video' | 'document' | 'audio';
+    title: string;
+    objectKey?: string;
+    externalUrl?: string;
+    mimeType?: string;
+    sizeBytes?: number;
+    createdAt: string;
+};
+
+export type CreateAttachmentLinkRequest = {
+    codePrefix: string;
+    attachmentScope: 'project' | 'sprint' | 'ticket';
+    sprintId?: string;
+    ticketId?: string;
+    title: string;
+    externalUrl: string;
+};
+
 export type UpdateTicketStatusRequest = {
     name: string;
     colorHex: string;
@@ -1084,6 +1156,54 @@ export type ForgotPasswordResponses = {
 };
 
 export type ForgotPasswordResponse = ForgotPasswordResponses[keyof ForgotPasswordResponses];
+
+export type CreateUploadUrlData = {
+    body: CreateAttachmentUploadUrlRequest;
+    path?: never;
+    query?: never;
+    url: '/api/attachments/upload-url';
+};
+
+export type CreateUploadUrlResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseUploadUrlResponse;
+};
+
+export type CreateUploadUrlResponse = CreateUploadUrlResponses[keyof CreateUploadUrlResponses];
+
+export type ConfirmUploadData = {
+    body: ConfirmAttachmentUploadRequest;
+    path?: never;
+    query?: never;
+    url: '/api/attachments/upload-confirmation';
+};
+
+export type ConfirmUploadResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseAttachmentResponse;
+};
+
+export type ConfirmUploadResponse = ConfirmUploadResponses[keyof ConfirmUploadResponses];
+
+export type CreateLinkData = {
+    body: CreateAttachmentLinkRequest;
+    path?: never;
+    query?: never;
+    url: '/api/attachments/link';
+};
+
+export type CreateLinkResponses = {
+    /**
+     * OK
+     */
+    200: ApiResponseAttachmentResponse;
+};
+
+export type CreateLinkResponse = CreateLinkResponses[keyof CreateLinkResponses];
 
 export type DeleteTicketStatusData = {
     body?: never;

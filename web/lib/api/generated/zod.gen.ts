@@ -268,6 +268,96 @@ export const zForgotPasswordRequest = z.object({
     email: z.string().email().min(0).max(100)
 });
 
+export const zCreateAttachmentUploadUrlRequest = z.object({
+    codePrefix: z.string().min(1),
+    attachmentScope: z.enum([
+        'project',
+        'sprint',
+        'ticket'
+    ]),
+    sprintId: z.string().uuid().optional(),
+    ticketId: z.string().uuid().optional(),
+    category: z.enum([
+        'link',
+        'image',
+        'video',
+        'document',
+        'audio'
+    ]),
+    title: z.string().min(0).max(255),
+    mimeType: z.string().min(0).max(150),
+    sizeBytes: z.coerce.bigint().gt(BigInt(0)).lte(BigInt(5000000))
+});
+
+export const zUploadUrlResponse = z.object({
+    uploadUrl: z.string(),
+    objectKey: z.string(),
+    expiresAt: z.string().datetime(),
+    requiredHeaders: z.record(z.string())
+});
+
+export const zApiResponseUploadUrlResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zUploadUrlResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zConfirmAttachmentUploadRequest = z.object({
+    objectKey: z.string().min(1)
+});
+
+export const zAttachmentResponse = z.object({
+    id: z.string().uuid(),
+    projectId: z.string().uuid(),
+    sprintId: z.string().uuid().optional(),
+    ticketId: z.string().uuid().optional(),
+    attachmentScope: z.enum([
+        'project',
+        'sprint',
+        'ticket'
+    ]),
+    category: z.enum([
+        'link',
+        'image',
+        'video',
+        'document',
+        'audio'
+    ]),
+    title: z.string(),
+    objectKey: z.string().optional(),
+    externalUrl: z.string().optional(),
+    mimeType: z.string().optional(),
+    sizeBytes: z.coerce.bigint().min(BigInt('-9223372036854775808'), { message: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { message: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional(),
+    createdAt: z.string().datetime()
+});
+
+export const zApiResponseAttachmentResponse = z.object({
+    success: z.boolean(),
+    status: z.number().int().min(-2147483648, { message: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { message: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    message: z.string(),
+    data: zAttachmentResponse.optional(),
+    errors: z.record(z.string()).optional(),
+    path: z.string().optional(),
+    timestamp: z.string().datetime()
+});
+
+export const zCreateAttachmentLinkRequest = z.object({
+    codePrefix: z.string().min(1),
+    attachmentScope: z.enum([
+        'project',
+        'sprint',
+        'ticket'
+    ]),
+    sprintId: z.string().uuid().optional(),
+    ticketId: z.string().uuid().optional(),
+    title: z.string().min(0).max(255),
+    externalUrl: z.string().min(0).max(2048)
+});
+
 export const zUpdateTicketStatusRequest = z.object({
     name: z.string().min(1).max(50),
     colorHex: z.string().min(1).regex(/^#[0-9A-Fa-f]{6}$/),
@@ -845,6 +935,27 @@ export const zForgotPasswordBody = zForgotPasswordRequest;
  * OK
  */
 export const zForgotPasswordResponse = zApiResponseVoid;
+
+export const zCreateUploadUrlBody = zCreateAttachmentUploadUrlRequest;
+
+/**
+ * OK
+ */
+export const zCreateUploadUrlResponse = zApiResponseUploadUrlResponse;
+
+export const zConfirmUploadBody = zConfirmAttachmentUploadRequest;
+
+/**
+ * OK
+ */
+export const zConfirmUploadResponse = zApiResponseAttachmentResponse;
+
+export const zCreateLinkBody = zCreateAttachmentLinkRequest;
+
+/**
+ * OK
+ */
+export const zCreateLinkResponse = zApiResponseAttachmentResponse;
 
 export const zDeleteTicketStatusPath = z.object({
     codePrefix: z.string(),

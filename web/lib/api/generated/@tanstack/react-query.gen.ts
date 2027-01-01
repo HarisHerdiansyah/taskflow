@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { acceptInvitation, archiveProject, cancelProjectInvitation, changePassword, createProject, createSprint, createTicket, createTicketComment, createTicketStatus, declineInvitation, deleteSprint, deleteTicketStatus, forgotPassword, getActiveSessions, getCurrentUserProfile, getInvitationInfo, getMyActiveTickets, getProjectInfo, getProjectInvitations, getProjectList, getProjectMembers, getProjectSprints, getProjectTicketList, getProjectTickets, getTicketComments, getTicketDetail, getTicketStatuses, health, inviteProjectMember, kickProjectMember, leaveProject, login, logout, type Options, refresh, register, reorderTicketStatuses, resendVerification, resetPassword, revokeAllSessions, revokeSession, transferAdmin, unarchiveProject, updateMemberRole, updateProfile, updateProject, updateSprint, updateTicket, updateTicketComment, updateTicketStatus, verifyEmail } from '../sdk.gen';
-import type { AcceptInvitationData, AcceptInvitationResponse2, ArchiveProjectData, ArchiveProjectResponse, CancelProjectInvitationData, CancelProjectInvitationResponse, ChangePasswordData, ChangePasswordResponse, CreateProjectData, CreateProjectResponse, CreateSprintData, CreateSprintResponse, CreateTicketCommentData, CreateTicketCommentResponse, CreateTicketData, CreateTicketResponse, CreateTicketStatusData, CreateTicketStatusResponse, DeclineInvitationData, DeclineInvitationResponse, DeleteSprintData, DeleteSprintResponse, DeleteTicketStatusData, DeleteTicketStatusResponse, ForgotPasswordData, ForgotPasswordResponse, GetActiveSessionsData, GetActiveSessionsResponse, GetCurrentUserProfileData, GetCurrentUserProfileResponse, GetInvitationInfoData, GetInvitationInfoResponse, GetMyActiveTicketsData, GetMyActiveTicketsResponse, GetProjectInfoData, GetProjectInfoResponse, GetProjectInvitationsData, GetProjectInvitationsResponse, GetProjectListData, GetProjectListResponse, GetProjectMembersData, GetProjectMembersResponse, GetProjectSprintsData, GetProjectSprintsResponse, GetProjectTicketListData, GetProjectTicketListResponse, GetProjectTicketsData, GetProjectTicketsResponse, GetTicketCommentsData, GetTicketCommentsResponse, GetTicketDetailData, GetTicketDetailResponse, GetTicketStatusesData, GetTicketStatusesResponse, HealthData, HealthResponse2, InviteProjectMemberData, InviteProjectMemberResponse, KickProjectMemberData, KickProjectMemberResponse, LeaveProjectData, LeaveProjectResponse, LoginData, LoginResponse2, LogoutData, LogoutResponse, RefreshData, RefreshResponse, RegisterData, RegisterResponse, ReorderTicketStatusesData, ReorderTicketStatusesResponse, ResendVerificationData, ResendVerificationResponse, ResetPasswordData, ResetPasswordResponse, RevokeAllSessionsData, RevokeAllSessionsResponse, RevokeSessionData, RevokeSessionResponse, TransferAdminData, TransferAdminResponse, UnarchiveProjectData, UnarchiveProjectResponse, UpdateMemberRoleData, UpdateMemberRoleResponse, UpdateProfileData, UpdateProfileResponse, UpdateProjectData, UpdateProjectResponse, UpdateSprintData, UpdateSprintResponse, UpdateTicketCommentData, UpdateTicketCommentResponse, UpdateTicketData, UpdateTicketResponse, UpdateTicketStatusData, UpdateTicketStatusResponse, VerifyEmailData, VerifyEmailResponse } from '../types.gen';
+import { acceptInvitation, archiveProject, cancelProjectInvitation, changePassword, confirmUpload, createLink, createProject, createSprint, createTicket, createTicketComment, createTicketStatus, createUploadUrl, declineInvitation, deleteSprint, deleteTicketStatus, forgotPassword, getActiveSessions, getCurrentUserProfile, getInvitationInfo, getMyActiveTickets, getProjectInfo, getProjectInvitations, getProjectList, getProjectMembers, getProjectSprints, getProjectTicketList, getProjectTickets, getTicketComments, getTicketDetail, getTicketStatuses, health, inviteProjectMember, kickProjectMember, leaveProject, login, logout, type Options, refresh, register, reorderTicketStatuses, resendVerification, resetPassword, revokeAllSessions, revokeSession, transferAdmin, unarchiveProject, updateMemberRole, updateProfile, updateProject, updateSprint, updateTicket, updateTicketComment, updateTicketStatus, verifyEmail } from '../sdk.gen';
+import type { AcceptInvitationData, AcceptInvitationResponse2, ArchiveProjectData, ArchiveProjectResponse, CancelProjectInvitationData, CancelProjectInvitationResponse, ChangePasswordData, ChangePasswordResponse, ConfirmUploadData, ConfirmUploadResponse, CreateLinkData, CreateLinkResponse, CreateProjectData, CreateProjectResponse, CreateSprintData, CreateSprintResponse, CreateTicketCommentData, CreateTicketCommentResponse, CreateTicketData, CreateTicketResponse, CreateTicketStatusData, CreateTicketStatusResponse, CreateUploadUrlData, CreateUploadUrlResponse, DeclineInvitationData, DeclineInvitationResponse, DeleteSprintData, DeleteSprintResponse, DeleteTicketStatusData, DeleteTicketStatusResponse, ForgotPasswordData, ForgotPasswordResponse, GetActiveSessionsData, GetActiveSessionsResponse, GetCurrentUserProfileData, GetCurrentUserProfileResponse, GetInvitationInfoData, GetInvitationInfoResponse, GetMyActiveTicketsData, GetMyActiveTicketsResponse, GetProjectInfoData, GetProjectInfoResponse, GetProjectInvitationsData, GetProjectInvitationsResponse, GetProjectListData, GetProjectListResponse, GetProjectMembersData, GetProjectMembersResponse, GetProjectSprintsData, GetProjectSprintsResponse, GetProjectTicketListData, GetProjectTicketListResponse, GetProjectTicketsData, GetProjectTicketsResponse, GetTicketCommentsData, GetTicketCommentsResponse, GetTicketDetailData, GetTicketDetailResponse, GetTicketStatusesData, GetTicketStatusesResponse, HealthData, HealthResponse2, InviteProjectMemberData, InviteProjectMemberResponse, KickProjectMemberData, KickProjectMemberResponse, LeaveProjectData, LeaveProjectResponse, LoginData, LoginResponse2, LogoutData, LogoutResponse, RefreshData, RefreshResponse, RegisterData, RegisterResponse, ReorderTicketStatusesData, ReorderTicketStatusesResponse, ResendVerificationData, ResendVerificationResponse, ResetPasswordData, ResetPasswordResponse, RevokeAllSessionsData, RevokeAllSessionsResponse, RevokeSessionData, RevokeSessionResponse, TransferAdminData, TransferAdminResponse, UnarchiveProjectData, UnarchiveProjectResponse, UpdateMemberRoleData, UpdateMemberRoleResponse, UpdateProfileData, UpdateProfileResponse, UpdateProjectData, UpdateProjectResponse, UpdateSprintData, UpdateSprintResponse, UpdateTicketCommentData, UpdateTicketCommentResponse, UpdateTicketData, UpdateTicketResponse, UpdateTicketStatusData, UpdateTicketStatusResponse, VerifyEmailData, VerifyEmailResponse } from '../types.gen';
 
 export const reorderTicketStatusesMutation = (options?: Partial<Options<ReorderTicketStatusesData>>): UseMutationOptions<ReorderTicketStatusesResponse, DefaultError, Options<ReorderTicketStatusesData>> => {
     const mutationOptions: UseMutationOptions<ReorderTicketStatusesResponse, DefaultError, Options<ReorderTicketStatusesData>> = {
@@ -455,6 +455,48 @@ export const forgotPasswordMutation = (options?: Partial<Options<ForgotPasswordD
     const mutationOptions: UseMutationOptions<ForgotPasswordResponse, DefaultError, Options<ForgotPasswordData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await forgotPassword({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const createUploadUrlMutation = (options?: Partial<Options<CreateUploadUrlData>>): UseMutationOptions<CreateUploadUrlResponse, DefaultError, Options<CreateUploadUrlData>> => {
+    const mutationOptions: UseMutationOptions<CreateUploadUrlResponse, DefaultError, Options<CreateUploadUrlData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createUploadUrl({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const confirmUploadMutation = (options?: Partial<Options<ConfirmUploadData>>): UseMutationOptions<ConfirmUploadResponse, DefaultError, Options<ConfirmUploadData>> => {
+    const mutationOptions: UseMutationOptions<ConfirmUploadResponse, DefaultError, Options<ConfirmUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await confirmUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const createLinkMutation = (options?: Partial<Options<CreateLinkData>>): UseMutationOptions<CreateLinkResponse, DefaultError, Options<CreateLinkData>> => {
+    const mutationOptions: UseMutationOptions<CreateLinkResponse, DefaultError, Options<CreateLinkData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createLink({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

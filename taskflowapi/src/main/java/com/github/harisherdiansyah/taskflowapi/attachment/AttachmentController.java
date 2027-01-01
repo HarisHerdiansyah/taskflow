@@ -1,5 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
@@ -36,6 +38,25 @@ public class AttachmentController {
     );
     return ResponseEntity.ok(
       ApiResponse.success(HttpStatus.OK, "Upload URL created.", response)
+    );
+  }
+
+  @PreAuthorize("isAuthenticated()")
+  @PostMapping("/upload-confirmation")
+  public ResponseEntity<ApiResponse<AttachmentResponse>> confirmUpload(
+    @Valid @RequestBody ConfirmAttachmentUploadRequest request,
+    @AuthenticationPrincipal UserPrincipal userPrincipal
+  ) {
+    AttachmentConfirmationResult result = attachmentService.confirmUpload(
+      userPrincipal.getId(),
+      request
+    );
+    HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
+    String message = result.created()
+      ? "Attachment upload confirmed."
+      : "Attachment upload already confirmed.";
+    return ResponseEntity.status(status).body(
+      ApiResponse.success(status, message, result.attachment())
     );
   }
 }

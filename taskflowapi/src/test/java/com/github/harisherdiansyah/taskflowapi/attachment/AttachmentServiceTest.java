@@ -1,22 +1,30 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
+import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.StorageUnavailableException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +32,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import tools.jackson.databind.ObjectMapper;
@@ -232,7 +241,7 @@ class AttachmentServiceTest {
     assertNotNull(sprintUpload.objectKey());
 
     ArgumentCaptor<String> valueCaptor = ArgumentCaptor.forClass(String.class);
-    verify(valueOperations, org.mockito.Mockito.times(2)).set(
+    verify(valueOperations, times(2)).set(
       anyString(),
       valueCaptor.capture(),
       eq(AttachmentUploadPolicy.UPLOAD_INTENT_TTL)
@@ -257,7 +266,6 @@ class AttachmentServiceTest {
   void createUploadUrlRejectsPolicyViolationsBeforeTouchingDependencies() {
     UUID ticketId = UUID.randomUUID();
 
-    // Size > 5 MB
     assertThrows(
       BadRequestException.class,
       () ->
@@ -276,7 +284,6 @@ class AttachmentServiceTest {
         )
     );
 
-    // Mismatched scope and target ID
     assertThrows(
       BadRequestException.class,
       () ->
@@ -295,7 +302,6 @@ class AttachmentServiceTest {
         )
     );
 
-    // Link category rejected
     assertThrows(
       BadRequestException.class,
       () ->
@@ -314,7 +320,6 @@ class AttachmentServiceTest {
         )
     );
 
-    // Disallowed MIME type (SVG XSS vector)
     assertThrows(
       BadRequestException.class,
       () ->
@@ -389,5 +394,294 @@ class AttachmentServiceTest {
     );
 
     verifyNoInteractions(redisTemplate);
+  }
+
+  @Test
+  void confirmUploadVerifiesPromotesPersistsAndCleansUpAsync() throws Exception {
+    UUID userId = UUID.randomUUID();
+    UUID uploadId = UUID.randomUUID();
+    String temporaryKey = "tmp/" + uploadId;
+    String finalKey = "attachments/" + uploadId;
+    AttachmentUploadIntent intent = sprintIntent(userId, 2_048L);
+    AttachmentResponse saved = attachmentResponse(finalKey);
+
+    prepareNewUpload(temporaryKey, finalKey, userId, intent);
+    when(attachmentStorageService.headObject(temporaryKey)).thenReturn(
+      new AttachmentStorageService.ObjectMetadata(2_048L, "application/pdf")
+    );
+    when(
+      attachmentPersistenceService.createConfirmedAttachment(
+        userId,
+        intent,
+        finalKey
+      )
+    ).thenReturn(saved);
+
+    AttachmentConfirmationResult result = service.confirmUpload(
+      userId,
+      new ConfirmAttachmentUploadRequest(temporaryKey)
+    );
+
+    assertTrue(result.created());
+    assertEquals(saved, result.attachment());
+    verify(attachmentPersistenceService).authorizeUploadIntent(userId, intent);
+    verify(attachmentStorageService).copyObject(
+      temporaryKey,
+      finalKey,
+      "application/pdf"
+    );
+    verify(redisTemplate).delete(AttachmentUploadIntent.redisKey(temporaryKey));
+    verify(attachmentStorageService).deleteObjectAsync(temporaryKey);
+  }
+
+  @Test
+  void confirmUploadRejectsInvalidKeyBeforeTouchingDependencies() {
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        service.confirmUpload(
+          UUID.randomUUID(),
+          new ConfirmAttachmentUploadRequest("tmp/../../other")
+        )
+    );
+
+    verifyNoInteractions(
+      attachmentPersistenceService,
+      attachmentStorageService,
+      redisTemplate
+    );
+  }
+
+  @Test
+  void confirmUploadReturnsExistingAttachmentOnIdempotentRetry() {
+    UUID userId = UUID.randomUUID();
+    UUID uploadId = UUID.randomUUID();
+    String temporaryKey = "tmp/" + uploadId;
+    String finalKey = "attachments/" + uploadId;
+    AttachmentResponse existing = attachmentResponse(finalKey);
+
+    when(
+      attachmentPersistenceService.findByObjectKeyForUser(finalKey, userId)
+    ).thenReturn(Optional.of(existing));
+
+    AttachmentConfirmationResult result = service.confirmUpload(
+      userId,
+      new ConfirmAttachmentUploadRequest(temporaryKey)
+    );
+
+    assertFalse(result.created());
+    assertEquals(existing, result.attachment());
+    verifyNoInteractions(attachmentStorageService, redisTemplate);
+  }
+
+  @Test
+  void confirmUploadRejectsMissingIntentAndForeignOwner() throws Exception {
+    UUID userId = UUID.randomUUID();
+    UUID uploadId = UUID.randomUUID();
+    String temporaryKey = "tmp/" + uploadId;
+    String finalKey = "attachments/" + uploadId;
+
+    when(
+      attachmentPersistenceService.findByObjectKeyForUser(finalKey, userId)
+    ).thenReturn(Optional.empty());
+    when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    when(valueOperations.get(AttachmentUploadIntent.redisKey(temporaryKey)))
+      .thenReturn(null);
+
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        service.confirmUpload(
+          userId,
+          new ConfirmAttachmentUploadRequest(temporaryKey)
+        )
+    );
+
+    AttachmentUploadIntent otherUserIntent = sprintIntent(
+      UUID.randomUUID(),
+      2_048L
+    );
+    when(valueOperations.get(AttachmentUploadIntent.redisKey(temporaryKey)))
+      .thenReturn(objectMapper.writeValueAsString(otherUserIntent));
+
+    assertThrows(
+      ForbiddenException.class,
+      () ->
+        service.confirmUpload(
+          userId,
+          new ConfirmAttachmentUploadRequest(temporaryKey)
+        )
+    );
+
+    verifyNoInteractions(attachmentStorageService);
+  }
+
+  @Test
+  void confirmUploadRejectsMismatchedSizeOrMimeAndPreservesIntent()
+    throws Exception {
+    UUID userId = UUID.randomUUID();
+    UUID uploadId = UUID.randomUUID();
+    String temporaryKey = "tmp/" + uploadId;
+    String finalKey = "attachments/" + uploadId;
+    AttachmentUploadIntent intent = sprintIntent(userId, 2_048L);
+
+    prepareNewUpload(temporaryKey, finalKey, userId, intent);
+    when(attachmentStorageService.headObject(temporaryKey)).thenReturn(
+      new AttachmentStorageService.ObjectMetadata(4_096L, "application/pdf")
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        service.confirmUpload(
+          userId,
+          new ConfirmAttachmentUploadRequest(temporaryKey)
+        )
+    );
+
+    when(attachmentStorageService.headObject(temporaryKey)).thenReturn(
+      new AttachmentStorageService.ObjectMetadata(
+        2_048L,
+        "application/octet-stream"
+      )
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        service.confirmUpload(
+          userId,
+          new ConfirmAttachmentUploadRequest(temporaryKey)
+        )
+    );
+
+    verify(attachmentStorageService, never()).copyObject(
+      anyString(),
+      anyString(),
+      anyString()
+    );
+    verify(attachmentPersistenceService, never()).createConfirmedAttachment(
+      eq(userId),
+      any(AttachmentUploadIntent.class),
+      anyString()
+    );
+    verify(redisTemplate, never()).delete(anyString());
+    verify(attachmentStorageService, never()).deleteObjectAsync(anyString());
+  }
+
+  @Test
+  void confirmUploadPreservesIntentAndTmpWhenDbFails() throws Exception {
+    UUID userId = UUID.randomUUID();
+    UUID uploadId = UUID.randomUUID();
+    String temporaryKey = "tmp/" + uploadId;
+    String finalKey = "attachments/" + uploadId;
+    AttachmentUploadIntent intent = sprintIntent(userId, 2_048L);
+
+    prepareNewUpload(temporaryKey, finalKey, userId, intent);
+    when(attachmentStorageService.headObject(temporaryKey)).thenReturn(
+      new AttachmentStorageService.ObjectMetadata(2_048L, "application/pdf")
+    );
+    when(
+      attachmentPersistenceService.createConfirmedAttachment(
+        userId,
+        intent,
+        finalKey
+      )
+    ).thenThrow(new IllegalStateException("db down"));
+
+    assertThrows(
+      IllegalStateException.class,
+      () ->
+        service.confirmUpload(
+          userId,
+          new ConfirmAttachmentUploadRequest(temporaryKey)
+        )
+    );
+    verify(redisTemplate, never()).delete(anyString());
+    verify(attachmentStorageService, never()).deleteObjectAsync(anyString());
+  }
+
+  @Test
+  void confirmUploadResolvesConcurrentRaceToExistingAttachment()
+    throws Exception {
+    UUID userId = UUID.randomUUID();
+    UUID uploadId = UUID.randomUUID();
+    String temporaryKey = "tmp/" + uploadId;
+    String finalKey = "attachments/" + uploadId;
+    AttachmentUploadIntent intent = sprintIntent(userId, 2_048L);
+    AttachmentResponse existing = attachmentResponse(finalKey);
+
+    when(
+      attachmentPersistenceService.findByObjectKeyForUser(finalKey, userId)
+    )
+      .thenReturn(Optional.empty())
+      .thenReturn(Optional.of(existing));
+    when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    when(valueOperations.get(AttachmentUploadIntent.redisKey(temporaryKey)))
+      .thenReturn(objectMapper.writeValueAsString(intent));
+    when(attachmentStorageService.headObject(temporaryKey)).thenReturn(
+      new AttachmentStorageService.ObjectMetadata(2_048L, "application/pdf")
+    );
+    when(
+      attachmentPersistenceService.createConfirmedAttachment(
+        userId,
+        intent,
+        finalKey
+      )
+    ).thenThrow(new DataIntegrityViolationException("duplicate object_key"));
+
+    AttachmentConfirmationResult raceResult = service.confirmUpload(
+      userId,
+      new ConfirmAttachmentUploadRequest(temporaryKey)
+    );
+
+    assertFalse(raceResult.created());
+    assertEquals(existing, raceResult.attachment());
+    verify(redisTemplate).delete(AttachmentUploadIntent.redisKey(temporaryKey));
+    verify(attachmentStorageService).deleteObjectAsync(temporaryKey);
+  }
+
+  private void prepareNewUpload(
+    String temporaryKey,
+    String finalKey,
+    UUID userId,
+    AttachmentUploadIntent intent
+  ) throws Exception {
+    when(
+      attachmentPersistenceService.findByObjectKeyForUser(finalKey, userId)
+    ).thenReturn(Optional.empty());
+    when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    when(valueOperations.get(AttachmentUploadIntent.redisKey(temporaryKey)))
+      .thenReturn(objectMapper.writeValueAsString(intent));
+  }
+
+  private AttachmentUploadIntent sprintIntent(UUID userId, long sizeBytes) {
+    return new AttachmentUploadIntent(
+      userId,
+      UUID.randomUUID(),
+      "TF",
+      UUID.randomUUID(),
+      null,
+      AttachmentScope.sprint,
+      AttachmentCategory.document,
+      "Kickoff Deck",
+      "application/pdf",
+      sizeBytes
+    );
+  }
+
+  private AttachmentResponse attachmentResponse(String objectKey) {
+    return new AttachmentResponse(
+      UUID.randomUUID(),
+      UUID.randomUUID(),
+      UUID.randomUUID(),
+      null,
+      AttachmentScope.sprint,
+      AttachmentCategory.document,
+      "Kickoff Deck",
+      objectKey,
+      null,
+      "application/pdf",
+      2_048L,
+      OffsetDateTime.now()
+    );
   }
 }

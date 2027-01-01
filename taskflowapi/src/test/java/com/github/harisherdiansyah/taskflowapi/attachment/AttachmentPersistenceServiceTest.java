@@ -1,10 +1,15 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
 import com.github.harisherdiansyah.taskflowapi.common.exception.DataNotFoundException;
 import com.github.harisherdiansyah.taskflowapi.common.exception.ForbiddenException;
 import com.github.harisherdiansyah.taskflowapi.project.Project;
@@ -17,16 +22,23 @@ import com.github.harisherdiansyah.taskflowapi.project.Sprint;
 import com.github.harisherdiansyah.taskflowapi.project.SprintRepository;
 import com.github.harisherdiansyah.taskflowapi.ticket.Ticket;
 import com.github.harisherdiansyah.taskflowapi.ticket.TicketRepository;
+import com.github.harisherdiansyah.taskflowapi.user.User;
+import com.github.harisherdiansyah.taskflowapi.user.UserRepository;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class AttachmentPersistenceServiceTest {
+
+  @Mock
+  private AttachmentRepository attachmentRepository;
 
   @Mock
   private ProjectRepository projectRepository;
@@ -40,15 +52,20 @@ class AttachmentPersistenceServiceTest {
   @Mock
   private TicketRepository ticketRepository;
 
+  @Mock
+  private UserRepository userRepository;
+
   private AttachmentPersistenceService service;
 
   @BeforeEach
   void setUp() {
     service = new AttachmentPersistenceService(
+      attachmentRepository,
       projectRepository,
       projectMemberRepository,
       sprintRepository,
-      ticketRepository
+      ticketRepository,
+      userRepository
     );
   }
 
@@ -112,6 +129,149 @@ class AttachmentPersistenceServiceTest {
         userId
       )
     );
+  }
+
+  @Test
+  void createsConfirmedAttachmentForProjectSprintAndTicketScopes() {
+    UUID userId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
+    UUID sprintId = UUID.randomUUID();
+    UUID ticketId = UUID.randomUUID();
+    Project project = project(projectId, ProjectStatus.on_going);
+    Sprint sprint = Sprint.builder().id(sprintId).project(project).build();
+    Ticket ticket = ticket(ticketId, project, true);
+    User user = User.builder().id(userId).build();
+
+    when(projectRepository.findById(projectId)).thenReturn(
+      Optional.of(project)
+    );
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+    ).thenReturn(Optional.of(member(project, ProjectRole.member)));
+    when(sprintRepository.findByIdAndProjectId(sprintId, projectId)).thenReturn(
+      Optional.of(sprint)
+    );
+    when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+    when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+    when(attachmentRepository.saveAndFlush(any(Attachment.class))).thenAnswer(
+      inv -> {
+        Attachment saved = inv.getArgument(0);
+        saved.setId(UUID.randomUUID());
+        saved.setCreatedAt(OffsetDateTime.now());
+        return saved;
+      }
+    );
+
+    AttachmentResponse projectSaved = service.createConfirmedAttachment(
+      userId,
+      new AttachmentUploadIntent(
+        userId,
+        projectId,
+        "TF",
+        null,
+        null,
+        AttachmentScope.project,
+        AttachmentCategory.document,
+        "SRS v1",
+        "application/pdf",
+        4_096L
+      ),
+      "attachments/" + UUID.randomUUID()
+    );
+    assertEquals(AttachmentScope.project, projectSaved.attachmentScope());
+    assertNull(projectSaved.sprintId());
+    assertNull(projectSaved.ticketId());
+
+    AttachmentResponse sprintSaved = service.createConfirmedAttachment(
+      userId,
+      new AttachmentUploadIntent(
+        userId,
+        projectId,
+        "TF",
+        sprintId,
+        null,
+        AttachmentScope.sprint,
+        AttachmentCategory.document,
+        "Kickoff",
+        "application/pdf",
+        2_048L
+      ),
+      "attachments/" + UUID.randomUUID()
+    );
+    assertEquals(AttachmentScope.sprint, sprintSaved.attachmentScope());
+    assertEquals(sprintId, sprintSaved.sprintId());
+    assertNull(sprintSaved.ticketId());
+
+    String ticketKey = "attachments/" + UUID.randomUUID();
+    AttachmentResponse ticketSaved = service.createConfirmedAttachment(
+      userId,
+      new AttachmentUploadIntent(
+        userId,
+        projectId,
+        "TF",
+        null,
+        ticketId,
+        AttachmentScope.ticket,
+        AttachmentCategory.image,
+        "Screenshot",
+        "image/webp",
+        1_024L
+      ),
+      ticketKey
+    );
+    assertEquals(AttachmentScope.ticket, ticketSaved.attachmentScope());
+    assertNull(ticketSaved.sprintId());
+    assertEquals(ticketId, ticketSaved.ticketId());
+    assertEquals(ticketKey, ticketSaved.objectKey());
+
+    ArgumentCaptor<Attachment> captor = ArgumentCaptor.forClass(
+      Attachment.class
+    );
+    verify(attachmentRepository, org.mockito.Mockito.times(3)).saveAndFlush(
+      captor.capture()
+    );
+    assertEquals(user, captor.getAllValues().get(2).getUploadedBy());
+  }
+
+  @Test
+  void findByObjectKeyForUserValidatesAccessForExistingAttachment() {
+    UUID userId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
+    UUID sprintId = UUID.randomUUID();
+    String finalKey = "attachments/" + UUID.randomUUID();
+    Project project = project(projectId, ProjectStatus.on_going);
+    Sprint sprint = Sprint.builder().id(sprintId).project(project).build();
+    Attachment stored = Attachment.builder()
+      .id(UUID.randomUUID())
+      .project(project)
+      .sprint(sprint)
+      .scope(AttachmentScope.sprint)
+      .category(AttachmentCategory.document)
+      .title("Kickoff")
+      .objectKey(finalKey)
+      .mimeType("application/pdf")
+      .sizeBytes(2_048L)
+      .createdAt(OffsetDateTime.now())
+      .build();
+
+    when(attachmentRepository.findByObjectKey(finalKey)).thenReturn(
+      Optional.of(stored)
+    );
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+    ).thenReturn(Optional.of(member(project, ProjectRole.member)));
+    when(sprintRepository.findByIdAndProjectId(sprintId, projectId)).thenReturn(
+      Optional.of(sprint)
+    );
+
+    Optional<AttachmentResponse> found = service.findByObjectKeyForUser(
+      finalKey,
+      userId
+    );
+    assertTrue(found.isPresent());
+    assertEquals(stored.getId(), found.get().id());
+    assertEquals(sprintId, found.get().sprintId());
+    assertNull(found.get().ticketId());
   }
 
   @Test

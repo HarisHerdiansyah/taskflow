@@ -234,6 +234,83 @@ class AttachmentPersistenceServiceTest {
   }
 
   @Test
+  void createsLinkAttachmentForProjectSprintAndTicketScopes() {
+    UUID userId = UUID.randomUUID();
+    UUID projectId = UUID.randomUUID();
+    UUID sprintId = UUID.randomUUID();
+    UUID ticketId = UUID.randomUUID();
+    Project project = project(projectId, ProjectStatus.on_going);
+    Sprint sprint = Sprint.builder().id(sprintId).project(project).build();
+    Ticket ticket = ticket(ticketId, project, true);
+    User user = User.builder().id(userId).build();
+
+    when(projectRepository.findByCodePrefix("TF")).thenReturn(
+      Optional.of(project)
+    );
+    when(
+      projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+    ).thenReturn(Optional.of(member(project, ProjectRole.member)));
+    when(sprintRepository.findByIdAndProjectId(sprintId, projectId)).thenReturn(
+      Optional.of(sprint)
+    );
+    when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+    when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+    when(attachmentRepository.saveAndFlush(any(Attachment.class))).thenAnswer(
+      inv -> {
+        Attachment saved = inv.getArgument(0);
+        saved.setId(UUID.randomUUID());
+        saved.setCreatedAt(OffsetDateTime.now());
+        return saved;
+      }
+    );
+
+    AttachmentResponse projectLink = service.createLinkAttachment(
+      userId,
+      "TF",
+      AttachmentScope.project,
+      null,
+      null,
+      "Architecture Wiki",
+      "https://example.com/wiki"
+    );
+    assertEquals(AttachmentScope.project, projectLink.attachmentScope());
+    assertEquals(AttachmentCategory.link, projectLink.category());
+    assertEquals("https://example.com/wiki", projectLink.externalUrl());
+    assertNull(projectLink.sprintId());
+    assertNull(projectLink.ticketId());
+    assertNull(projectLink.objectKey());
+    assertNull(projectLink.mimeType());
+    assertNull(projectLink.sizeBytes());
+
+    AttachmentResponse sprintLink = service.createLinkAttachment(
+      userId,
+      "TF",
+      AttachmentScope.sprint,
+      sprintId,
+      null,
+      "Sprint Board",
+      "https://example.com/sprint-1"
+    );
+    assertEquals(AttachmentScope.sprint, sprintLink.attachmentScope());
+    assertEquals(sprintId, sprintLink.sprintId());
+    assertNull(sprintLink.ticketId());
+
+    AttachmentResponse ticketLink = service.createLinkAttachment(
+      userId,
+      "TF",
+      AttachmentScope.ticket,
+      null,
+      ticketId,
+      "Figma Design",
+      "https://figma.com/file/123"
+    );
+    assertEquals(AttachmentScope.ticket, ticketLink.attachmentScope());
+    assertNull(ticketLink.sprintId());
+    assertEquals(ticketId, ticketLink.ticketId());
+    assertEquals("https://figma.com/file/123", ticketLink.externalUrl());
+  }
+
+  @Test
   void findByObjectKeyForUserValidatesAccessForExistingAttachment() {
     UUID userId = UUID.randomUUID();
     UUID projectId = UUID.randomUUID();

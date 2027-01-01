@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
@@ -100,5 +101,44 @@ class AttachmentControllerTest {
       controller.confirmUpload(request, userPrincipal).getStatusCode()
     );
     verify(attachmentService, times(2)).confirmUpload(userId, request);
+  }
+
+  @Test
+  void createLinkReturnsCreated() {
+    UUID userId = UUID.randomUUID();
+    UserPrincipal userPrincipal = UserPrincipal.builder().id(userId).build();
+    CreateAttachmentLinkRequest request = new CreateAttachmentLinkRequest(
+      "TF",
+      AttachmentScope.project,
+      null,
+      null,
+      "Architecture Wiki",
+      "https://example.com/wiki"
+    );
+    AttachmentResponse response = new AttachmentResponse(
+      UUID.randomUUID(),
+      UUID.randomUUID(),
+      null,
+      null,
+      AttachmentScope.project,
+      AttachmentCategory.link,
+      "Architecture Wiki",
+      null,
+      "https://example.com/wiki",
+      null,
+      null,
+      OffsetDateTime.now()
+    );
+    when(attachmentService.createLink(userId, request)).thenReturn(response);
+
+    AttachmentController controller = new AttachmentController(
+      attachmentService
+    );
+
+    assertEquals(
+      HttpStatus.CREATED,
+      controller.createLink(request, userPrincipal).getStatusCode()
+    );
+    verify(attachmentService).createLink(userId, request);
   }
 }

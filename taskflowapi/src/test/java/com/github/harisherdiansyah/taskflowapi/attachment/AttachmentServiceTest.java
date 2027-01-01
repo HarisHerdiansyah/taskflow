@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
@@ -637,6 +638,94 @@ class AttachmentServiceTest {
     assertEquals(existing, raceResult.attachment());
     verify(redisTemplate).delete(AttachmentUploadIntent.redisKey(temporaryKey));
     verify(attachmentStorageService).deleteObjectAsync(temporaryKey);
+  }
+
+  @Test
+  void createLinkNormalizesUrlTrimsTitleAndPersistsWithoutRedisOrStorage() {
+    UUID userId = UUID.randomUUID();
+    UUID ticketId = UUID.randomUUID();
+    AttachmentResponse expected = new AttachmentResponse(
+      UUID.randomUUID(),
+      UUID.randomUUID(),
+      null,
+      ticketId,
+      AttachmentScope.ticket,
+      AttachmentCategory.link,
+      "Figma Spec",
+      null,
+      "https://Figma.com/file/abc",
+      null,
+      null,
+      OffsetDateTime.now()
+    );
+    when(
+      attachmentPersistenceService.createLinkAttachment(
+        userId,
+        "TF",
+        AttachmentScope.ticket,
+        null,
+        ticketId,
+        "Figma Spec",
+        "https://Figma.com/file/abc"
+      )
+    ).thenReturn(expected);
+
+    AttachmentResponse actual = service.createLink(
+      userId,
+      new CreateAttachmentLinkRequest(
+        "TF",
+        AttachmentScope.ticket,
+        null,
+        ticketId,
+        "  Figma Spec  ",
+        "  HTTPS://Figma.com/file/abc  "
+      )
+    );
+
+    assertEquals(expected, actual);
+    verifyNoInteractions(redisTemplate, attachmentStorageService);
+  }
+
+  @Test
+  void createLinkRejectsInvalidScopeOrUrlWithoutPersisting() {
+    UUID userId = UUID.randomUUID();
+
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        service.createLink(
+          userId,
+          new CreateAttachmentLinkRequest(
+            "TF",
+            AttachmentScope.sprint,
+            null,
+            null,
+            "Sprint Link",
+            "https://example.com"
+          )
+        )
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        service.createLink(
+          userId,
+          new CreateAttachmentLinkRequest(
+            "TF",
+            AttachmentScope.project,
+            null,
+            null,
+            "Bad Link",
+            "javascript:alert(1)"
+          )
+        )
+    );
+
+    verifyNoInteractions(
+      attachmentPersistenceService,
+      redisTemplate,
+      attachmentStorageService
+    );
   }
 
   private void prepareNewUpload(

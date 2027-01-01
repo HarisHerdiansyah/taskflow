@@ -1,6 +1,7 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.springframework.util.StringUtils;
 public final class AttachmentUploadPolicy {
 
   public static final long MAX_UPLOAD_SIZE_BYTES = 5_000_000L;
+  public static final int MAX_EXTERNAL_URL_LENGTH = 2048;
   public static final Duration UPLOAD_INTENT_TTL = Duration.ofMinutes(10);
   public static final String TMP_KEY_PREFIX = "tmp/";
   public static final String FINAL_KEY_PREFIX = "attachments/";
@@ -134,5 +136,49 @@ public final class AttachmentUploadPolicy {
     if (sizeBytes > MAX_UPLOAD_SIZE_BYTES) {
       throw new BadRequestException("File size must not exceed 5 MB.");
     }
+  }
+
+  public static String normalizeAndValidateExternalUrl(String externalUrl) {
+    if (!StringUtils.hasText(externalUrl)) {
+      throw new BadRequestException("External URL is required.");
+    }
+
+    String trimmed = externalUrl.trim();
+    if (trimmed.length() > MAX_EXTERNAL_URL_LENGTH) {
+      throw new BadRequestException(
+        "External URL must not exceed 2048 characters."
+      );
+    }
+
+    URI uri;
+    try {
+      uri = URI.create(trimmed);
+    } catch (IllegalArgumentException exception) {
+      throw new BadRequestException("External URL is invalid.");
+    }
+
+    String scheme = uri.getScheme();
+    if (
+      scheme == null ||
+      (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
+    ) {
+      throw new BadRequestException("External URL must use http or https.");
+    }
+
+    String normalizedScheme = scheme.toLowerCase(Locale.ROOT);
+    if (
+      !trimmed.regionMatches(
+        true,
+        0,
+        normalizedScheme + "://",
+        0,
+        normalizedScheme.length() + 3
+      ) ||
+      !StringUtils.hasText(uri.getHost())
+    ) {
+      throw new BadRequestException("External URL must include a valid host.");
+    }
+
+    return normalizedScheme + trimmed.substring(scheme.length());
   }
 }

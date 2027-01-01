@@ -219,4 +219,74 @@ class AttachmentUploadPolicyTest {
         )
     );
   }
+
+  @Test
+  void normalizesAndValidatesExternalUrls() {
+    assertEquals(
+      "https://Example.com/Docs/Spec?v=2#section",
+      AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+        "  HTTPS://Example.com/Docs/Spec?v=2#section  "
+      )
+    );
+    assertEquals(
+      "http://localhost:8080/design",
+      AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+        "HTTP://localhost:8080/design"
+      )
+    );
+
+    assertThrows(
+      BadRequestException.class,
+      () -> AttachmentUploadPolicy.normalizeAndValidateExternalUrl(null)
+    );
+    assertThrows(
+      BadRequestException.class,
+      () -> AttachmentUploadPolicy.normalizeAndValidateExternalUrl("   ")
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+          "https://example.com/" +
+            "a".repeat(AttachmentUploadPolicy.MAX_EXTERNAL_URL_LENGTH)
+        )
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+          "https://example.com/has space"
+        )
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+          "javascript:alert(1)"
+        )
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+          "ftp://example.com/archive.zip"
+        )
+    );
+    assertThrows(
+      BadRequestException.class,
+      () -> AttachmentUploadPolicy.normalizeAndValidateExternalUrl("https://")
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        AttachmentUploadPolicy.normalizeAndValidateExternalUrl("https:///path")
+    );
+    assertThrows(
+      BadRequestException.class,
+      () ->
+        AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+          "https:example.com"
+        )
+    );
+  }
 }

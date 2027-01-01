@@ -2,6 +2,7 @@ package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
@@ -57,6 +58,27 @@ public class AttachmentController {
       : "Attachment upload already confirmed.";
     return ResponseEntity.status(status).body(
       ApiResponse.success(status, message, result.attachment())
+    );
+  }
+
+  @PreAuthorize(
+    "@projectAuth.isMemberAndActive(#request.codePrefix, principal.id)"
+  )
+  @PostMapping("/link")
+  public ResponseEntity<ApiResponse<AttachmentResponse>> createLink(
+    @Valid @RequestBody CreateAttachmentLinkRequest request,
+    @AuthenticationPrincipal UserPrincipal userPrincipal
+  ) {
+    AttachmentResponse response = attachmentService.createLink(
+      userPrincipal.getId(),
+      request
+    );
+    return ResponseEntity.status(HttpStatus.CREATED).body(
+      ApiResponse.success(
+        HttpStatus.CREATED,
+        "Link attachment created.",
+        response
+      )
     );
   }
 }

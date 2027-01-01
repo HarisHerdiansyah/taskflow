@@ -126,6 +126,48 @@ public class AttachmentPersistenceService {
     return toResponse(attachmentRepository.saveAndFlush(attachment));
   }
 
+  @Transactional
+  public AttachmentResponse createLinkAttachment(
+    UUID userId,
+    String codePrefix,
+    AttachmentScope scope,
+    UUID sprintId,
+    UUID ticketId,
+    String title,
+    String externalUrl
+  ) {
+    Project project = projectRepository
+      .findByCodePrefix(codePrefix)
+      .orElseThrow(() ->
+        new DataNotFoundException(
+          String.format("Project (%s) not found.", codePrefix)
+        )
+      );
+    ResolvedTarget target = requireAuthorizedTarget(
+      project,
+      scope,
+      sprintId,
+      ticketId,
+      userId
+    );
+    User uploader = userRepository
+      .findById(userId)
+      .orElseThrow(() -> new DataNotFoundException("User not found."));
+
+    Attachment attachment = Attachment.builder()
+      .project(target.project())
+      .sprint(target.sprint())
+      .ticket(target.ticket())
+      .uploadedBy(uploader)
+      .scope(scope)
+      .category(AttachmentCategory.link)
+      .title(title)
+      .externalUrl(externalUrl)
+      .build();
+
+    return toResponse(attachmentRepository.saveAndFlush(attachment));
+  }
+
   private ResolvedTarget requireAuthorizedIntent(
     UUID userId,
     AttachmentUploadIntent intent

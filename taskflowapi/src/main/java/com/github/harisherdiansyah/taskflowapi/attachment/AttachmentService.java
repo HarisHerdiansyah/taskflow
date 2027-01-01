@@ -2,6 +2,7 @@ package com.github.harisherdiansyah.taskflowapi.attachment;
 
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
+import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.common.exception.BadRequestException;
@@ -142,6 +143,36 @@ public class AttachmentService {
 
     cleanupAfterConfirmation(temporaryKey);
     return new AttachmentConfirmationResult(saved, true);
+  }
+
+  /**
+   * Validates scope target and external URL policy, then persists a link
+   * attachment without touching Redis or object storage.
+   */
+  public AttachmentResponse createLink(
+    UUID userId,
+    CreateAttachmentLinkRequest request
+  ) {
+    AttachmentUploadPolicy.validateScopeTarget(
+      request.attachmentScope(),
+      request.sprintId(),
+      request.ticketId()
+    );
+    String normalizedUrl =
+      AttachmentUploadPolicy.normalizeAndValidateExternalUrl(
+        request.externalUrl()
+      );
+    String title = request.title().trim();
+
+    return attachmentPersistenceService.createLinkAttachment(
+      userId,
+      request.codePrefix(),
+      request.attachmentScope(),
+      request.sprintId(),
+      request.ticketId(),
+      title,
+      normalizedUrl
+    );
   }
 
   private void storeUploadIntent(

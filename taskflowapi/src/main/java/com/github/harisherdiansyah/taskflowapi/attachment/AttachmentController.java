@@ -1,8 +1,5 @@
 package com.github.harisherdiansyah.taskflowapi.attachment;
 
-import com.github.harisherdiansyah.taskflowapi.attachment.dto.AttachmentResponse;
-import com.github.harisherdiansyah.taskflowapi.attachment.dto.ConfirmAttachmentUploadRequest;
-import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentLinkRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.CreateAttachmentUploadUrlRequest;
 import com.github.harisherdiansyah.taskflowapi.attachment.dto.UploadUrlResponse;
 import com.github.harisherdiansyah.taskflowapi.auth.UserPrincipal;
@@ -24,8 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class AttachmentController {
 
   private final AttachmentService attachmentService;
-  private final AttachmentConfirmationService confirmationService;
-  private final AttachmentLinkService linkService;
 
   @PreAuthorize(
     "@projectAuth.isMemberAndActive(#request.codePrefix, principal.id)"
@@ -41,48 +36,6 @@ public class AttachmentController {
     );
     return ResponseEntity.ok(
       ApiResponse.success(HttpStatus.OK, "Upload URL created.", response)
-    );
-  }
-
-  @PreAuthorize("isAuthenticated()")
-  @PostMapping("/upload-confirmation")
-  public ResponseEntity<ApiResponse<AttachmentResponse>> confirmUpload(
-    @Valid @RequestBody ConfirmAttachmentUploadRequest request,
-    @AuthenticationPrincipal UserPrincipal userPrincipal
-  ) {
-    AttachmentConfirmationResult result = confirmationService.confirmUpload(
-      userPrincipal.getId(),
-      request
-    );
-    HttpStatus status = result.created()
-      ? HttpStatus.CREATED
-      : HttpStatus.OK;
-    String message = result.created()
-      ? "Attachment upload confirmed."
-      : "Attachment upload already confirmed.";
-    return ResponseEntity.status(status).body(
-      ApiResponse.success(status, message, result.attachment())
-    );
-  }
-
-  @PreAuthorize(
-    "@projectAuth.isMemberAndActive(#request.codePrefix, principal.id)"
-  )
-  @PostMapping("/link")
-  public ResponseEntity<ApiResponse<AttachmentResponse>> createLink(
-    @Valid @RequestBody CreateAttachmentLinkRequest request,
-    @AuthenticationPrincipal UserPrincipal userPrincipal
-  ) {
-    AttachmentResponse response = linkService.createLink(
-      userPrincipal.getId(),
-      request
-    );
-    return ResponseEntity.status(HttpStatus.CREATED).body(
-      ApiResponse.success(
-        HttpStatus.CREATED,
-        "Attachment link created.",
-        response
-      )
     );
   }
 }

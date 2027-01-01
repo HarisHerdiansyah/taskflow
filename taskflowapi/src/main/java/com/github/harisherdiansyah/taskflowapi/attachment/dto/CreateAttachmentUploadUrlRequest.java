@@ -17,7 +17,8 @@ public record CreateAttachmentUploadUrlRequest(
   @NotNull(message = "Attachment scope is required")
   AttachmentScope attachmentScope,
 
-  @NotNull(message = "Ticket ID is required")
+  UUID sprintId,
+
   UUID ticketId,
 
   @NotNull(message = "Attachment category is required")

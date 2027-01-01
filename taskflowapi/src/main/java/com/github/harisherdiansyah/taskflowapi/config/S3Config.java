@@ -63,9 +63,17 @@ public class S3Config {
   }
 
   private URI resolveEndpoint(String accountId, String endpoint) {
-    String resolvedEndpoint = endpoint.isBlank()
-      ? "https://" + accountId + ".r2.cloudflarestorage.com"
-      : endpoint;
+    String trimmedEndpoint = endpoint == null ? "" : endpoint.trim();
+    String trimmedAccountId = accountId == null ? "" : accountId.trim();
+    if (trimmedEndpoint.isEmpty() && trimmedAccountId.isEmpty()) {
+      throw new IllegalStateException(
+        "R2 endpoint or account ID must be configured when R2 is enabled."
+      );
+    }
+
+    String resolvedEndpoint = trimmedEndpoint.isEmpty()
+      ? "https://" + trimmedAccountId + ".r2.cloudflarestorage.com"
+      : trimmedEndpoint;
     return URI.create(resolvedEndpoint);
   }
 

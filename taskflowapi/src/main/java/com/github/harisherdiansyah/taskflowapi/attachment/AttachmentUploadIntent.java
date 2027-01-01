@@ -6,6 +6,7 @@ public record AttachmentUploadIntent(
   UUID userId,
   UUID projectId,
   String codePrefix,
+  UUID sprintId,
   UUID ticketId,
   AttachmentScope attachmentScope,
   AttachmentCategory category,
